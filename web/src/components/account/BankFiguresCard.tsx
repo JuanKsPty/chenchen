@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { useCheckpoints, useReconciliation } from '@/lib/queries'
-import { LOAD_FAILED, bankFigures, differenceById } from './bank'
+import { LOAD_FAILED, bankFigures, checkById } from './bank'
 import { BankFigureRow } from './BankFigureRow'
 
 const SHOWN = 4
@@ -30,7 +30,7 @@ export function BankFiguresCard({
   const checkpoints = useCheckpoints(account.id)
   const reconciliation = useReconciliation(account.id)
   const figures = bankFigures(checkpoints.data?.checkpoints)
-  const differences = differenceById(reconciliation.data?.checks)
+  const checks = checkById(reconciliation.data?.checks)
 
   return (
     <SectionCard
@@ -61,7 +61,7 @@ export function BankFiguresCard({
               <BankFigureRow
                 account={account}
                 checkpoint={checkpoint}
-                difference={differences.get(checkpoint.id)}
+                check={checks.get(checkpoint.id)}
               />
             </li>
           ))}

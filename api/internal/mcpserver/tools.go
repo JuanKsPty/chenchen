@@ -227,7 +227,7 @@ func addReadTools(server *mcp.Server, deps Deps, userID uuid.UUID) {
 				sum.Holdings = a.Holdings.String()
 			}
 			if a.Drift != nil {
-				ok := a.Drift.Difference() == 0
+				ok := a.Drift.Matches()
 				sum.MatchesBank = &ok
 			}
 			if !a.LastDay.IsZero() {

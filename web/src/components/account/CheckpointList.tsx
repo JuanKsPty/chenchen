@@ -33,7 +33,7 @@ import {
   usePinCheckpoint,
   useReconciliation,
 } from '@/lib/queries'
-import { LOAD_FAILED, bankFigures, differenceById, shortDate } from './bank'
+import { LOAD_FAILED, bankFigures, checkById, shortDate } from './bank'
 import { BankFigureRow } from './BankFigureRow'
 
 export function CheckpointList({ account }: { account: Account }) {
@@ -45,7 +45,7 @@ export function CheckpointList({ account }: { account: Account }) {
   const remove = useDeleteCheckpoint(account.id)
 
   const figures = bankFigures(checkpoints.data?.checkpoints)
-  const differences = differenceById(reconciliation.data?.checks)
+  const checks = checkById(reconciliation.data?.checks)
   const busy = pin.isPending || remove.isPending
 
   const setPinned = (checkpoint: Checkpoint | null) =>
@@ -100,7 +100,7 @@ export function CheckpointList({ account }: { account: Account }) {
               <BankFigureRow
                 account={account}
                 checkpoint={checkpoint}
-                difference={differences.get(checkpoint.id)}
+                check={checks.get(checkpoint.id)}
                 actions={
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>

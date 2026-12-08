@@ -451,6 +451,9 @@ type DriftView struct {
 	Computed   money.Amount `json:"computed"`
 	Difference money.Amount `json:"difference"`
 	Source     string       `json:"source"`
+	// Matches is whether the difference counts as matching: zero, or within
+	// a cent of rounding when a broker stated the balance.
+	Matches bool `json:"matches"`
 }
 
 // NewView builds an account's wire shape.
@@ -498,7 +501,7 @@ func NewView(a Account) View {
 	}
 	if d := a.Drift; d != nil {
 		v.Drift = &DriftView{AsOf: d.AsOf, Stated: d.Stated.Amount(), Computed: d.Computed.Amount(),
-			Difference: d.Difference().Amount(), Source: d.Source}
+			Difference: d.Difference().Amount(), Source: d.Source, Matches: d.Matches()}
 	}
 	return v
 }
@@ -604,6 +607,8 @@ type CheckView struct {
 	Checkpoint CheckpointView `json:"checkpoint"`
 	Computed   money.Amount   `json:"computed"`
 	Difference money.Amount   `json:"difference"`
+	// Matches is whether the difference counts as matching, as DriftView's.
+	Matches bool `json:"matches"`
 }
 
 // StatementCheckView is one statement's balances against the computed ones.
@@ -634,7 +639,7 @@ func newCheckView(c *Check) *CheckView {
 		return nil
 	}
 	return &CheckView{Checkpoint: NewCheckpointView(c.Checkpoint), Computed: c.Computed.Amount(),
-		Difference: c.Difference().Amount()}
+		Difference: c.Difference().Amount(), Matches: c.Matches()}
 }
 
 func newReconciliationView(r Reconciliation) ReconciliationView {

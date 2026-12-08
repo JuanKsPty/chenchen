@@ -37,6 +37,9 @@ type Check struct {
 // Difference is stated minus computed.
 func (c Check) Difference() money.Cents { return c.Checkpoint.Balance - c.Computed }
 
+// Matches reports whether the stated balance agrees with the computed one.
+func (c Check) Matches() bool { return Matches(c.Checkpoint.Source, c.Difference()) }
+
 // StatementCheck is one statement's own balances against the computed ones.
 type StatementCheck struct {
 	Statement store.Statement

@@ -117,7 +117,8 @@ type driftCheck struct {
 	Source     string `json:"source" jsonschema:"statement_opening, statement_closing, broker or manual"`
 	Stated     string `json:"stated"`
 	Computed   string `json:"computed"`
-	Difference string `json:"difference" jsonschema:"stated minus computed; 0.00 means it matches the bank"`
+	Difference string `json:"difference" jsonschema:"stated minus computed"`
+	Matches    bool   `json:"matches" jsonschema:"whether it matches the bank: a difference of 0.00, or of at most 0.01 when the broker stated it, since IBKR keeps cash in fractions of a cent"`
 }
 
 type driftResult struct {
@@ -359,7 +360,8 @@ func addAnalystReads(server *mcp.Server, deps Deps, userID uuid.UUID) {
 		}
 		for _, c := range rec.Checks {
 			out.Checks = append(out.Checks, driftCheck{AsOf: c.Checkpoint.AsOf.String(), Source: c.Checkpoint.Source,
-				Stated: c.Checkpoint.Balance.String(), Computed: c.Computed.String(), Difference: c.Difference().String()})
+				Stated: c.Checkpoint.Balance.String(), Computed: c.Computed.String(), Difference: c.Difference().String(),
+				Matches: c.Matches()})
 		}
 		for _, st := range rec.Statements {
 			if st.Gap {

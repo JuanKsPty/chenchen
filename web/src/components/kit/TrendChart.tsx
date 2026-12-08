@@ -1,5 +1,5 @@
 /**
- * <TrendChart points label tone? resting? pointLabel? zeroLine? className? />
+ * <TrendChart points label tone? resting? pointLabel? zeroLine? hidden? className? />
  *
  *   points  [{day: 'YYYY-MM-DD', cents, partial}], oldest first. Fewer than two draw
  *           nothing: a single figure is not a trend.
@@ -10,6 +10,8 @@
  *   pointLabel  (point, index, last) => the caption's words for a point; by default
  *               "Hoy" for the last and the month for the rest ("Octubre 2026").
  *   zeroLine    a dotted line at zero, when zero is within the line's range.
+ *   hidden      the caption's figure reads "$••••": the line still shows the shape,
+ *               never the amounts (the Patrimonio card with its totals hidden).
  *
  * A line with a soft area under it, one point per month's end and the last one today.
  * A stretch that touches a partial point (a month some account could not be read) is
@@ -45,6 +47,7 @@ export function TrendChart({
   resting,
   pointLabel = monthOrToday,
   zeroLine = false,
+  hidden = false,
   className,
 }: {
   points: TrendPoint[]
@@ -53,6 +56,7 @@ export function TrendChart({
   resting?: number
   pointLabel?: (point: TrendPoint, index: number, last: number) => string
   zeroLine?: boolean
+  hidden?: boolean
   className?: string
 }) {
   const captionId = useId()
@@ -104,6 +108,7 @@ export function TrendChart({
         <Amount
           amount={point.cents}
           size="inline"
+          hidden={hidden}
           className={inverse ? 'text-primary-foreground' : 'text-foreground'}
         />
       </p>
