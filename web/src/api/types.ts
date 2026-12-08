@@ -143,9 +143,12 @@ export interface Drift {
   as_of: string
   stated: Amount
   computed: Amount
-  /** stated − computed. Zero means the account matches the bank. */
+  /** stated − computed. */
   difference: Amount
   source: 'statement_opening' | 'statement_closing' | 'broker' | 'manual'
+  /** Whether it matches the bank: a zero difference, or at most a cent when the
+   * broker stated it (IBKR keeps cash in fractions of a cent). */
+  matches: boolean
 }
 
 /** Assets minus debts plus investments. */
@@ -652,6 +655,8 @@ export interface ReconciliationCheck {
   computed: Amount
   /** stated − computed. */
   difference: Amount
+  /** Whether it matches, as Drift's. */
+  matches: boolean
 }
 
 export interface StatementCheck {

@@ -1,9 +1,9 @@
 /**
- * <BankFigureRow account checkpoint difference? actions? />
+ * <BankFigureRow account checkpoint check? actions? />
  *
  * One figure the bank stated: its day and where it came from on the left, the figure
  * and whether the movements reach it on the right ("Cuadra", or "No cuadra · $25.00"
- * in attention). The starting balance says so instead, since it matches by
+ * in attention; the API says which, since a broker's cent of rounding still matches). The starting balance says so instead, since it matches by
  * definition. `actions` is a trailing 44px control (the review sheet's per-row menu).
  *
  * Laid out like a movement row: grid [40 | 1fr | auto], at least 64px on mobile and
@@ -11,7 +11,7 @@
  */
 import type { ReactNode } from 'react'
 
-import type { Account, Amount as AmountValue, Checkpoint } from '@/api/types'
+import type { Account, Checkpoint, ReconciliationCheck } from '@/api/types'
 import { Amount, Tile } from '@/components/kit'
 import { cn } from '@/lib/utils'
 import { SOURCE_ICON, SOURCE_LABEL, shortDate, statedAmount } from './bank'
@@ -19,12 +19,12 @@ import { SOURCE_ICON, SOURCE_LABEL, shortDate, statedAmount } from './bank'
 export function BankFigureRow({
   account,
   checkpoint,
-  difference,
+  check,
   actions,
 }: {
   account: Account
   checkpoint: Checkpoint
-  difference?: AmountValue
+  check?: ReconciliationCheck
   actions?: ReactNode
 }) {
   return (
@@ -45,21 +45,21 @@ export function BankFigureRow({
       </span>
       <span className="flex flex-col items-end">
         <Amount amount={statedAmount(account, checkpoint.balance)} />
-        <Result pinned={checkpoint.pinned} difference={difference} />
+        <Result pinned={checkpoint.pinned} check={check} />
       </span>
       {actions}
     </div>
   )
 }
 
-function Result({ pinned, difference }: { pinned: boolean; difference?: AmountValue }) {
-  if (pinned || !difference) return null
-  if (difference.cents === 0) {
+function Result({ pinned, check }: { pinned: boolean; check?: ReconciliationCheck }) {
+  if (pinned || !check) return null
+  if (check.matches) {
     return <span className="text-small font-semibold text-positive">Cuadra</span>
   }
   return (
     <span className="text-small font-semibold whitespace-nowrap text-attention">
-      No cuadra · <Amount amount={Math.abs(difference.cents)} size="inline" />
+      No cuadra · <Amount amount={Math.abs(check.difference.cents)} size="inline" />
     </span>
   )
 }

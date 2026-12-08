@@ -163,6 +163,27 @@ type Drift struct {
 // Difference is stated minus computed.
 func (d Drift) Difference() money.Cents { return d.Stated - d.Computed }
 
+// Matches reports whether the stated balance agrees with the computed one.
+func (d Drift) Matches() bool { return Matches(d.Source, d.Difference()) }
+
+// BrokerRounding is how far a broker's stated cash may be from the computed
+// one and still match. IBKR keeps cash in fractions of a cent while each of
+// its movements arrives rounded to the cent: a dividend reinvested in a
+// fraction of a share moves the cash by a fraction of a cent, and the stated
+// cash can then round one cent away from the sum of the rounded movements.
+const BrokerRounding money.Cents = 1
+
+// Matches reports whether a stated balance from source is close enough to the
+// computed one, difference being stated minus computed: exactly, or within
+// BrokerRounding when a broker stated it. A balance the owner or a statement
+// gives must match to the cent.
+func Matches(source string, difference money.Cents) bool {
+	if source == store.SourceBroker {
+		return difference >= -BrokerRounding && difference <= BrokerRounding
+	}
+	return difference == 0
+}
+
 // List returns the user's accounts with their positions.
 func (s *Service) List(ctx context.Context, userID uuid.UUID) ([]Account, error) {
 	rows, err := s.db.Q().AccountsByUser(ctx, userID)

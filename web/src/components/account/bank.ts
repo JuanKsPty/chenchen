@@ -12,7 +12,7 @@
  *                              opening repeats the previous closing, so it is dropped
  *   cardFacts(account, cps)    { closingOn, dueOn, minimum } from the newest checkpoint
  *                              with a due date, else from `account.statement`
- *   differenceById(checks)     checkpoint id → stated − computed, from the reconciliation
+ *   checkById(checks)          checkpoint id → its check against the movements, from the reconciliation
  *   LOAD_FAILED                spec voice errorGeneric, for a part of the page that
  *                              could not load (never shown as "nothing here yet")
  */
@@ -125,9 +125,9 @@ export function cardFacts(
   return null
 }
 
-/** Each stated balance's difference with the movements (stated − computed). */
-export function differenceById(
+/** Each stated balance's check against the movements, by checkpoint id. */
+export function checkById(
   checks: ReconciliationCheck[] | undefined,
-): Map<string, Amount> {
-  return new Map((checks ?? []).map((check) => [check.checkpoint.id, check.difference]))
+): Map<string, ReconciliationCheck> {
+  return new Map((checks ?? []).map((check) => [check.checkpoint.id, check]))
 }

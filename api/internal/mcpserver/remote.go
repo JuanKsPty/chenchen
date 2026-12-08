@@ -355,7 +355,7 @@ func statusOf(st uploads.Status) importStatusResult {
 	switch {
 	case !imported || st.Account == nil:
 	case st.Account.Drift != nil:
-		ok := st.Account.Drift.Difference() == 0
+		ok := st.Account.Drift.Matches()
 		out.MatchesBank = &ok
 		if !ok {
 			out.Difference = st.Account.Drift.Difference().String()

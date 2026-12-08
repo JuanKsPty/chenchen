@@ -130,7 +130,7 @@ export type AccountStatus =
 export function accountStatus(account: Account): AccountStatus | null {
   if (paidByOther(account)) return null
   const drift = account.drift
-  if (drift && drift.difference.cents !== 0) {
+  if (drift && !drift.matches) {
     const liability = account.class === 'liability'
     return {
       kind: 'no-cuadra',
