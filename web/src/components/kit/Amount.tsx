@@ -1,5 +1,5 @@
 /**
- * <Amount amount size? signed? tone? className? />
+ * <Amount amount size? signed? tone? hidden? className? />
  *
  *   amount  Amount | number (integer cents)
  *   size    'list' (default)  Figtree 16/24 600, cents the same size so a column of
@@ -16,6 +16,10 @@
  *                             colour (so it is white on the Patrimonio card).
  *           'muted'           muted-foreground, e.g. a balance with no starting point.
  *           'positive'        forces green; only for money coming in.
+ *   hidden  false (default)   the figure.
+ *           true              "$••••" in its place, same size and colour, read as
+ *                             "Monto oculto": the Patrimonio card's totals, until the
+ *                             owner shows them.
  *
  * Always tabular figures. The sign is U+2212 or "+", glued to the "$".
  */
@@ -45,14 +49,25 @@ export function Amount({
   size = 'list',
   signed = false,
   tone = 'auto',
+  hidden = false,
   className,
 }: {
   amount: AmountValue | number
   size?: AmountSize
   signed?: boolean
   tone?: AmountTone
+  hidden?: boolean
   className?: string
 }) {
+  if (hidden) {
+    return (
+      <span className={cn('whitespace-nowrap tabular-nums', SIZES[size], className)}>
+        <span aria-hidden="true">$••••</span>
+        <span className="sr-only">Monto oculto</span>
+      </span>
+    )
+  }
+
   const cents = typeof amount === 'number' ? amount : amount.cents
   const { whole, cents: fraction } = moneyParts(cents, { signed })
   const inflow = signed && cents > 0
