@@ -613,20 +613,32 @@ func period(args periodArgs) (civil.Date, civil.Date, error) {
 	today := civil.Of(time.Now().In(civil.Panama))
 	from := civil.Date{Year: today.Year, Month: today.Month, Day: 1}
 	to := today
-	for raw, dest := range map[string]*civil.Date{args.From: &from, args.To: &to} {
-		if raw == "" {
-			continue
-		}
-		d, err := civil.Parse(raw)
-		if err != nil {
-			return civil.Date{}, civil.Date{}, fmt.Errorf("la fecha %q no es válida: usa AAAA-MM-DD", raw)
-		}
-		*dest = d
+	if err := readDays(args.From, args.To, &from, &to); err != nil {
+		return civil.Date{}, civil.Date{}, err
 	}
 	if to.Before(from) {
 		return civil.Date{}, civil.Date{}, errors.New("el período termina antes de empezar")
 	}
 	return from, to, nil
+}
+
+// readDays reads the first and last day of a period into from and to, leaving
+// alone the one not given. The two may be the same day.
+func readDays(rawFrom, rawTo string, from, to *civil.Date) error {
+	for _, day := range []struct {
+		raw  string
+		dest *civil.Date
+	}{{rawFrom, from}, {rawTo, to}} {
+		if day.raw == "" {
+			continue
+		}
+		d, err := civil.Parse(day.raw)
+		if err != nil {
+			return fmt.Errorf("la fecha %q no es válida: usa AAAA-MM-DD", day.raw)
+		}
+		*day.dest = d
+	}
+	return nil
 }
 
 func categoryNames(ctx context.Context, svc *categories.Service, userID uuid.UUID) (map[uuid.UUID]string, []categories.Category, error) {
