@@ -27,6 +27,7 @@ import type {
   Me,
   MonthPlan,
   NetWorthHistory,
+  NewServiceKey,
   NewShortcutKey,
   PlanCapLine,
   PlanFunding,
@@ -40,6 +41,7 @@ import type {
   Reconciliation,
   RuleReach,
   SecurityStatus,
+  ServiceKey,
   Session,
   StatementFileReport,
   StatementUpload,
@@ -663,6 +665,22 @@ export const fetchClaudeConnections = () =>
 /** Ends a connection and every token it issued: Claude has to connect again. */
 export const disconnectClaude = (id: string) =>
   request<void>(`/api/oauth/grants/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+// --- another app of the owner's -------------------------------------------------
+
+/** The key another app reads the owner's summary with, or null when there is none. */
+export const fetchServiceKey = () => request<{ key: ServiceKey | null }>('/api/service-key')
+
+/**
+ * Makes the key, turning off the one there was. The answer is the only time the key
+ * itself is ever sent: see useCreateServiceKey.
+ */
+export const createServiceKey = () =>
+  request<NewServiceKey>('/api/service-key', { method: 'POST' })
+
+/** Turns the key off: the other app stops reading at once. */
+export const revokeServiceKey = () =>
+  request<void>('/api/service-key', { method: 'DELETE' })
 
 // --- categories ---------------------------------------------------------------
 

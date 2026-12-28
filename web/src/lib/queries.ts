@@ -59,6 +59,8 @@ import type {
  *                 useAnswerConnectRequest()({id, write} | {id, deny: true}) ·
  *                 useClaudeConnections · useDisconnectClaude()(id) · useMcpResource:
  *                 the connector's address. Not money
+ *   other apps    useServiceKey · useCreateServiceKey · useRevokeServiceKey: the key
+ *                 another app of the owner's reads their summary with. Not money
  *   investments   useInvestmentLink(accountId, {enabled?}) · useLinkIBKR ·
  *                 useRelinkIBKR(accountId) · useSyncInvestmentAccount(accountId) ·
  *                 usePortfolio(accountId, {enabled?}) · useInvestmentTrades(accountId,
@@ -100,6 +102,7 @@ export const keys = {
   statementUploadDryRun: (id: string) => ['statement-upload-dry-run', id] as const,
   connectRequest: (id: string) => ['connect-request', id] as const,
   claudeConnections: ['claude-connections'] as const,
+  serviceKey: ['service-key'] as const,
   mcpResource: ['mcp-resource'] as const,
 }
 
@@ -578,6 +581,35 @@ export function useDisconnectClaude() {
   return useMutation({
     mutationFn: (id: string) => api.disconnectClaude(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.claudeConnections }),
+  })
+}
+
+// --- another app of the owner's -----------------------------------------------
+
+export function useServiceKey() {
+  return useQuery({ queryKey: keys.serviceKey, queryFn: api.fetchServiceKey })
+}
+
+/**
+ * Makes the key, turning off the one there was. As useCreateShortcutKey: the caller
+ * moves the key into its own state and calls reset() at once, and gcTime 0 keeps it
+ * out of the mutation cache.
+ */
+export function useCreateServiceKey() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.createServiceKey(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.serviceKey }),
+    gcTime: 0,
+  })
+}
+
+/** Turns the key off. */
+export function useRevokeServiceKey() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.revokeServiceKey(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.serviceKey }),
   })
 }
 

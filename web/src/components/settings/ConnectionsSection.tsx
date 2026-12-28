@@ -17,9 +17,12 @@
  * the shortcut is doing: "Última compra hace 2 h", "Probada, sin compras todavía" or
  * "Sin probar todavía".
  *
- * Last, under "Claude", the connections the owner allowed Claude, each with
+ * Then, under "Claude", the connections the owner allowed Claude, each with
  * [Desconectar], or how to connect it (ClaudeConnections). Left out when this
  * deployment has no MCP.
+ *
+ * Last, under "Otra app", the key another app of the owner's reads their totals with
+ * (ServiceKeySection).
  */
 import {
   ChevronRightIcon,
@@ -42,6 +45,7 @@ import { accountHref } from '@/lib/nav'
 import { useAccounts, useInvestmentLink } from '@/lib/queries'
 import { ClaudeConnections } from './ClaudeConnections'
 import { problemMessage } from './problem'
+import { ServiceKeySection } from './ServiceKeySection'
 
 export function ConnectionsSection({ className }: { className?: string }) {
   const accounts = useAccounts()
@@ -121,6 +125,7 @@ export function ConnectionsSection({ className }: { className?: string }) {
       )}
 
       <ClaudeConnections />
+      <ServiceKeySection />
     </SectionCard>
   )
 }
