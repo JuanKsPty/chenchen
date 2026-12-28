@@ -64,7 +64,11 @@ services:
     mem_limit: 160m
     # No published ports. Traefik reaches this over the shared network.
     networks:
-      - dokploy-network
+      dokploy-network:
+        # The name another app on this network reads the owner's summary at
+        # (ADR-0006). `api` alone is any project's API here.
+        aliases:
+          - chenchen-api
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/healthz"]
       interval: 5s
