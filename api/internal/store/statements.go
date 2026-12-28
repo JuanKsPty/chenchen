@@ -183,6 +183,35 @@ func (q *Queries) StatementsByAccount(ctx context.Context, userID, accountID uui
 	return out, wrap("store.StatementsByAccount", rows.Err())
 }
 
+// StatementDays lists the days from from to to, both inclusive, that a
+// statement of any of the user's accounts covers, oldest first. On any other
+// day nothing spent is not known to be nothing: no bank has said yet.
+//
+// A card's closed statement read from its PDF covers none: it prints no lines,
+// so it cannot say what a day had (00016_card_statements.sql).
+func (q *Queries) StatementDays(ctx context.Context, userID uuid.UUID, from, to civil.Date) ([]civil.Date, error) {
+	rows, err := q.q.Query(ctx, `
+		SELECT DISTINCT d::date AS day
+		FROM statements s
+		JOIN import_runs r ON r.id = s.run_id AND r.source <> 'bg_card_statement'
+		CROSS JOIN LATERAL generate_series(GREATEST(s.period_start, $2::date)::timestamp,
+		                                   LEAST(s.period_end, $3::date)::timestamp, interval '1 day') d
+		WHERE s.user_id = $1 ORDER BY day`, userID, from, to)
+	if err != nil {
+		return nil, wrap("store.StatementDays", err)
+	}
+	defer rows.Close()
+	var out []civil.Date
+	for rows.Next() {
+		var d civil.Date
+		if err := rows.Scan(&d); err != nil {
+			return nil, wrap("store.StatementDays", err)
+		}
+		out = append(out, d)
+	}
+	return out, wrap("store.StatementDays", rows.Err())
+}
+
 // Checkpoint sources.
 const (
 	SourceStatementOpening = "statement_opening"

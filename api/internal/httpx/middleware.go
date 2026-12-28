@@ -210,6 +210,30 @@ func CORS(origins []string) func(http.Handler) http.Handler {
 	}
 }
 
+// forwardedHeaders are what a proxy says about the request it passes on.
+// Traefik and the web's nginx both set them on every request.
+var forwardedHeaders = []string{"X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Real-Ip", "Forwarded"}
+
+// DirectOnly answers 404 to a request that came through a proxy, as if the
+// route did not exist: it is for a route only another container on the same
+// network may call. Everything public reaches this API through one proxy (see
+// ClientIP), which always marks what it forwards, and a client cannot take the
+// proxy's marks off. Adding one only shuts a caller out.
+//
+// It keeps a route off the internet; it is no credential. Any container on the
+// network passes it, so the route still checks who is asking.
+func DirectOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, name := range forwardedHeaders {
+			if len(r.Header.Values(name)) > 0 {
+				Fail(w, r, NotFound("not_found", "No encontramos lo que buscas."))
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // ClientIP is the address used for rate limiting.
 //
 // Every deployment puts exactly one proxy in front of this API — Traefik in

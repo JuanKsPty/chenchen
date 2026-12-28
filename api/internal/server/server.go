@@ -33,6 +33,7 @@ import (
 	"github.com/JuanKsPty/chenchen/api/internal/proposals"
 	"github.com/JuanKsPty/chenchen/api/internal/reports"
 	"github.com/JuanKsPty/chenchen/api/internal/rules"
+	"github.com/JuanKsPty/chenchen/api/internal/summary"
 	"github.com/JuanKsPty/chenchen/api/internal/transfers"
 	"github.com/JuanKsPty/chenchen/api/internal/uploads"
 )
@@ -75,6 +76,9 @@ type Deps struct {
 	// Plan is the month's plan. Nil leaves its routes out, for a rig that
 	// does not need it.
 	Plan *plan.Handler
+	// Summary is the owner's totals for another app of theirs, and the key it
+	// reads them with. Nil leaves both out, like Plan.
+	Summary *summary.Handler
 }
 
 // NewRouter builds the handler for the whole API.
@@ -131,6 +135,14 @@ func NewRouter(d Deps) http.Handler {
 			r.Mount("/mcp/uploads", d.Uploads.AddressRoutes())
 		}
 
+		// Another app of the owner's reading their totals with a service
+		// key, which its handler checks. Outside Require like the shortcut,
+		// and closed to anything that came through the public proxy
+		// (ADR-0006).
+		if d.Summary != nil {
+			r.Mount("/service", d.Summary.ServiceRoutes())
+		}
+
 		// Everything past here requires a verified access token. Grouping it
 		// under one middleware, rather than applying it per handler, is what
 		// makes forgetting it impossible: a route added inside this block is
@@ -155,6 +167,9 @@ func NewRouter(d Deps) http.Handler {
 			r.Mount("/captures", d.Captures.Routes())
 			if d.Plan != nil {
 				r.Mount("/plan", d.Plan.Routes())
+			}
+			if d.Summary != nil {
+				r.Mount("/service-key", d.Summary.KeyRoutes())
 			}
 		})
 
