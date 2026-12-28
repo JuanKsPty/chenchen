@@ -37,7 +37,6 @@ package mcpserver
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
@@ -46,7 +45,6 @@ import (
 	"github.com/JuanKsPty/chenchen/api/internal/accounts"
 	"github.com/JuanKsPty/chenchen/api/internal/captures"
 	"github.com/JuanKsPty/chenchen/api/internal/categories"
-	"github.com/JuanKsPty/chenchen/api/internal/civil"
 	"github.com/JuanKsPty/chenchen/api/internal/investments"
 	"github.com/JuanKsPty/chenchen/api/internal/movements"
 	"github.com/JuanKsPty/chenchen/api/internal/plan"
@@ -262,15 +260,8 @@ func addReadTools(server *mcp.Server, deps Deps, userID uuid.UUID) {
 			}
 			q.AccountIDs = []uuid.UUID{id}
 		}
-		for raw, dest := range map[string]*civil.Date{args.From: &q.From, args.To: &q.To} {
-			if raw == "" {
-				continue
-			}
-			d, err := civil.Parse(raw)
-			if err != nil {
-				return nil, movementsResult{}, fmt.Errorf("la fecha %q no es válida: usa AAAA-MM-DD", raw)
-			}
-			*dest = d
+		if err := readDays(args.From, args.To, &q.From, &q.To); err != nil {
+			return nil, movementsResult{}, err
 		}
 		page, err := deps.Movements.List(ctx, userID, q)
 		if err != nil {
