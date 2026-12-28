@@ -173,6 +173,19 @@ func NewCaptureKey() (key string, hash string, err error) {
 // hash of the whole key, prefix included.
 func HashCaptureKey(key string) string { return hashOpaqueToken(key) }
 
+// ServiceKeyPrefix starts every service key: what another app of the owner's
+// reads their summary with (ADR-0006). A prefix of its own for the reason a
+// capture key has one: it grants one narrow thing, so nothing that takes
+// another credential may ever take it, nor the other way round.
+const ServiceKeyPrefix = "chns_"
+
+// NewServiceKey returns a fresh service key and the hash to store for it.
+func NewServiceKey() (key string, hash string, err error) { return newPrefixedToken(ServiceKeyPrefix) }
+
+// HashServiceKey is the value stored in the database for a service key: the
+// hash of the whole key, prefix included.
+func HashServiceKey(key string) string { return hashOpaqueToken(key) }
+
 // The prefixes of the two tokens Claude holds once the owner connects it
 // (ADR-0004). They are opaque tokens like a refresh or device token, and get a
 // prefix for the reason a capture key does: what they grant — chenchén's MCP

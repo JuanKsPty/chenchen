@@ -24,7 +24,7 @@ teléfono, más el asistente y los ajustes:
 | **Movimientos** (`/movimientos`) | Todo lo importado, con búsqueda por comercio, monto o nota, filtros por cuenta, categoría, fechas y tipo, y exportación a CSV. Tocar un movimiento abre Categorizar. |
 | **Gastos** (`/gastos`) | En qué se te va el mes por categoría, entradas y salidas por mes, las transferencias que esperan un sí o un no y las reglas (`/gastos/reglas`). |
 | **Asistente** | Un panel a la derecha en escritorio y una hoja en el teléfono. Le preguntas por tu dinero; propone cambios y tú decides cuáles aplicar. |
-| **Ajustes** (`/ajustes`) | Modo claro, oscuro o el del sistema; el PIN y este dispositivo; las conexiones con Interactive Brokers, con los atajos del iPhone que anotan tus compras y con Claude; y tus reglas. |
+| **Ajustes** (`/ajustes`) | Modo claro, oscuro o el del sistema; el PIN y este dispositivo; las conexiones con Interactive Brokers, con los atajos del iPhone que anotan tus compras, con Claude y con otra app tuya; y tus reglas. |
 
 En un dispositivo de confianza entras con un PIN de 6 dígitos, y la app trae manifiesto
 e íconos para agregarla a la pantalla de inicio del teléfono.
@@ -273,6 +273,20 @@ dice que no está disponible y por qué. Todo lo demás sigue funcionando.
 
 ---
 
+## Un resumen para otra app tuya
+
+`GET /api/service/summary?from=AAAA-MM-DD&to=AAAA-MM-DD` le da a otra app tuya tu gasto por
+día, tu ahorro por mes al lado del plan y tu patrimonio. Solo totales: nunca movimientos,
+comercios ni cuentas. Un día que ningún estado cubre todavía no se manda, porque no es un
+cero.
+
+Lleva `Authorization: Bearer <clave>`, con la clave que creas en Ajustes › Conexiones › Otra
+app. La ves una sola vez, sirve solo para esto y la desactivas ahí mismo. La ruta responde
+solo dentro de la red del servidor (`http://chenchen-api:8080` en el despliegue); por la
+dirección pública es un 404 ([ADR 0006](docs/adr/0006-resumen-para-otra-app.md)).
+
+---
+
 ## Variables de entorno
 
 Todo tiene un default que funciona; ver `.env.example`.
@@ -308,6 +322,7 @@ api/
   internal/movements      búsqueda, filtros, categoría, nota, CSV
   internal/reports        gasto, ingreso y flujo
   internal/plan           el plan del mes: lo que esperas al lado de lo que pasó
+  internal/summary        los totales para otra app tuya, con su propia clave
   internal/transfers      pares de transferencias entre tus cuentas
   internal/rules          reglas de categoría
   internal/proposals      lo que propone el asistente

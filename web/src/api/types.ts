@@ -582,6 +582,25 @@ export interface ClaudeConnection {
   last_used_at: string | null
 }
 
+// --- another app of the owner's --------------------------------------------------
+
+/** What the owner may know of the key another app reads their summary with: never the key. */
+export interface ServiceKey {
+  /** Its last four characters. */
+  hint: string
+  created_at: string
+  /** Null until the other app first uses it. */
+  last_used_at: string | null
+}
+
+/** A service key just made: the one answer that ever carries it, as NewShortcutKey. */
+export interface NewServiceKey {
+  /** "chns_…": what the other app sends as its Bearer token. */
+  key: string
+  hint: string
+  created_at: string
+}
+
 // --- categories ------------------------------------------------------------------
 
 export interface Category {

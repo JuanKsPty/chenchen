@@ -103,6 +103,59 @@ func (s *Service) History(ctx context.Context, userID uuid.UUID, months int, onl
 	return append(out, current), nil
 }
 
+// LastKnown is the owner's net worth as Cuentas shows it, on the last day
+// anything was said about any of their accounts: a line, a stated balance or a
+// sync of their positions. That day, and not today, because the figure does
+// not know what happened since.
+//
+// ok is false when it is not known: there is nothing to read yet, or an
+// account has lines and no stated balance to start them from. Cuentas shows
+// that sum and says it is incomplete; a reader that only gets the figure could
+// not tell.
+func (s *Service) LastKnown(ctx context.Context, userID uuid.UUID) (p HistoryPoint, ok bool, err error) {
+	list, err := s.List(ctx, userID)
+	if err != nil {
+		return HistoryPoint{}, false, err
+	}
+	checkpoints, err := s.db.Q().CheckpointsByUser(ctx, userID)
+	if err != nil {
+		return HistoryPoint{}, false, err
+	}
+	synced, err := s.db.Q().HoldingsDaysByUser(ctx, userID)
+	if err != nil {
+		return HistoryPoint{}, false, err
+	}
+	said := func(d civil.Date) {
+		if d.After(p.Day) {
+			p.Day = d
+		}
+	}
+	for _, a := range list {
+		if a.PaidByOther {
+			continue
+		}
+		if !a.Anchored && a.Movements > 0 {
+			return HistoryPoint{}, false, nil
+		}
+		said(a.LastDay)
+		for _, d := range synced[a.ID] {
+			said(d.Day)
+		}
+	}
+	// A card someone else pays has no checkpoints, so every one counts.
+	for _, c := range checkpoints {
+		said(c.AsOf)
+	}
+	if p.Day.IsZero() {
+		return HistoryPoint{}, false, nil
+	}
+	if today := civil.Of(s.now().In(civil.Panama)); p.Day.After(today) {
+		p.Day = today
+	}
+	p.Assets, p.Liabilities, p.Holdings = NetWorth(list)
+	return p, true, nil
+}
+
 // monthEnds are the last days of the months months before today's, oldest
 // first.
 func monthEnds(today civil.Date, months int) []civil.Date {

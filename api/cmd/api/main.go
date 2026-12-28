@@ -36,6 +36,7 @@ import (
 	"github.com/JuanKsPty/chenchen/api/internal/rules"
 	"github.com/JuanKsPty/chenchen/api/internal/server"
 	"github.com/JuanKsPty/chenchen/api/internal/store"
+	"github.com/JuanKsPty/chenchen/api/internal/summary"
 	"github.com/JuanKsPty/chenchen/api/internal/transfers"
 	"github.com/JuanKsPty/chenchen/api/internal/uploads"
 )
@@ -144,6 +145,9 @@ func run() error {
 	// handful of addresses.
 	mcpLimiter := httpx.NewRateLimiter(mcpserver.GrantCallsPerMinute)
 
+	// The owner's totals for another app of theirs, counted per address.
+	summaryLimiter := httpx.NewRateLimiter(summariesPerMinute)
+
 	// Without a public URL there is no issuer to name: the service is not
 	// built, and the router leaves every OAuth route out.
 	var (
@@ -186,10 +190,13 @@ func run() error {
 		MCP:     mcpHandler,
 		Uploads: uploads.NewHandler(uploadsSvc),
 		Plan:    plan.NewHandler(planSvc),
+		Summary: summary.NewHandler(summary.NewService(db, accountsSvc, planSvc), auth.NewServiceKeys(db),
+			summaryLimiter),
 	})
 
 	go housekeeping(ctx, authSvc, oauthSvc, uploadsSvc, []*httpx.RateLimiter{
 		loginLimiter, pinLoginLimiter, chatLimiter, captureIPLimiter, captureKeyLimiter, oauthLimiter, mcpLimiter,
+		summaryLimiter,
 	}, logger)
 
 	return server.Run(ctx, cfg.HTTP.Addr, router, cfg.HTTP.ShutdownTimeout, logger)
@@ -248,6 +255,10 @@ func housekeeping(ctx context.Context, authSvc *auth.Service, oauthSvc *oauth.Se
 // API calls. Six per minute is faster than anybody types and slow enough that the
 // spend ceiling is reached by usage rather than by a script.
 const chatMessagesPerMinute = 6
+
+// summariesPerMinute is the per-address budget for the owner's totals. Its
+// reader asks once a day and retries a few times when that fails.
+const summariesPerMinute = 20
 
 // selectProvider picks the engine behind the assistant.
 //
