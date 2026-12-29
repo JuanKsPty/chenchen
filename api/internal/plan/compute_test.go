@@ -92,6 +92,7 @@ func makeMonth(r *rand.Rand) made {
 			mv.Origin, mv.BankCategory = store.OriginCapture, ""
 			mv.Kind, mv.Amount = store.KindExpense, -money.Cents(1+r.IntN(5000))
 		}
+		mv.PaidByOther = mv.Amount < 0 && r.IntN(6) == 0
 		m.movements = append(m.movements, mv)
 	}
 	return m
@@ -141,8 +142,14 @@ func firstOrZero(m plan.Month) civil.Date {
 
 func (m made) input(rec plan.Recognition) plan.Input {
 	instances := plan.Instances(m.items, m.versions, oct26, dec26)
+	var byOther []store.PlanMovement
+	for _, mv := range m.movements {
+		if mv.PaidByOther {
+			byOther = append(byOther, mv)
+		}
+	}
 	return plan.Input{Month: nov26, Today: m.today, Instances: instances, Caps: m.caps, Parents: m.parents,
-		Movements: m.movements, Recognition: rec, Purchases: m.purchases, Bought: m.bought}
+		Movements: m.movements, SpentByOther: byOther, Recognition: rec, Purchases: m.purchases, Bought: m.bought}
 }
 
 func TestComputeSplitsTheMonthsSpendingWithoutLosingOrAddingACent(t *testing.T) {
@@ -217,7 +224,8 @@ func TestComputeSplitsTheMonthsSpendingWithoutLosingOrAddingACent(t *testing.T) 
 			got, want money.Cents
 		}{
 			{"the spending, against Gastos", p.Spending, spending},
-			{"what was free plus what items took, against the spending", s.Spent + p.Charged, p.Spending},
+			{"what was free, what items took and what someone else pays, against the spending",
+				s.Spent + p.Charged + p.PaidByOther, p.Spending},
 			{"what items took, against the movements that paid them", p.Charged, charged},
 			{"the purchases, against their lines", s.Purchases, purchases},
 			{"the quincenas' spending, against what was spent", p.Quincenas[0].Spent + p.Quincenas[1].Spent, s.Spent},
@@ -559,7 +567,7 @@ func TestWhatTheOwnerSaysComesFirstAndEveryMovementStillCountsOnce(t *testing.T)
 				spending -= mv.Amount
 			}
 		}
-		if p.Spending != spending || p.Summary.Spent+p.Charged != spending {
+		if p.Spending != spending || p.Summary.Spent+p.Charged+p.PaidByOther != spending {
 			t.Fatalf("#%d: spent %s and charged %s of %s, want %s", n, p.Summary.Spent, p.Charged, p.Spending, spending)
 		}
 		for _, l := range p.Fixed {

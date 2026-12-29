@@ -39,6 +39,8 @@ var (
 type Day struct {
 	Day   civil.Date
 	Spend money.Cents
+	// PaidByOther is the part of Spend on cards someone else pays.
+	PaidByOther money.Cents
 }
 
 // Month is a whole month up to today, however little of it the range covers:
@@ -114,15 +116,15 @@ func (s *Service) Of(ctx context.Context, userID uuid.UUID, from, to civil.Date)
 	if err != nil {
 		return Summary{}, err
 	}
-	spent := make(map[civil.Date]money.Cents, len(flow))
+	spent := make(map[civil.Date]store.FlowPoint, len(flow))
 	for _, p := range flow {
-		spent[p.Day] = p.Out
+		spent[p.Day] = p
 	}
 	known := map[plan.Month]bool{}
 	for _, d := range covered {
 		known[plan.MonthOf(d)] = true
 		if !d.Before(from) && !d.After(to) {
-			out.Days = append(out.Days, Day{Day: d, Spend: spent[d]})
+			out.Days = append(out.Days, Day{Day: d, Spend: spent[d].Out, PaidByOther: spent[d].OutByOther})
 		}
 	}
 

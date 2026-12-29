@@ -62,8 +62,8 @@ func TestADayNoStatementCoversIsLeftOutAndAQuietOneIsZero(t *testing.T) {
 	r.statement(t, card, "bg_card_statement", nov(10), nov(10))
 
 	got := r.get(t, key, "2026-11-01", "2026-11-22")
-	want := []day{{"2026-11-02", "0.00"}, {"2026-11-03", "12.75"}, {"2026-11-04", "0.00"},
-		{"2026-11-05", "0.00"}, {"2026-11-06", "9.99"}, {"2026-11-07", "-3.00"}}
+	want := []day{{"2026-11-02", "0.00", "0.00"}, {"2026-11-03", "12.75", "0.00"}, {"2026-11-04", "0.00", "0.00"},
+		{"2026-11-05", "0.00", "0.00"}, {"2026-11-06", "9.99", "0.00"}, {"2026-11-07", "-3.00", "0.00"}}
 	if !slices.Equal(got.Days, want) {
 		t.Errorf("days = %v, want %v", got.Days, want)
 	}
@@ -122,6 +122,24 @@ func TestANotedPurchaseCountsAsGastosCountsIt(t *testing.T) {
 	}
 	if gastos != sent || sent != 450 {
 		t.Errorf("sent %s, Gastos says %s, want 4.50", sent, gastos)
+	}
+}
+
+// What someone else pays is in the day's spending, and said apart.
+func TestADaySaysHowMuchSomeoneElsePays(t *testing.T) {
+	r := newRig(t, 100)
+	key := r.createKey(t, r.user)
+	bank := r.account(t, r.user, "checking")
+	fathers, err := r.db.Q().CreateHandCard(context.Background(), r.user, uuid.New(), "Tarjeta de papá", "4321")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.statement(t, bank, "bac_account", nov(3), nov(3))
+	r.line(t, bank, nov(3), -1000, store.KindExpense)
+	r.capture(t, fathers, nov(3), -450)
+	got := r.get(t, key, "2026-11-03", "2026-11-03").Days
+	if want := []day{{"2026-11-03", "14.50", "4.50"}}; !slices.Equal(got, want) {
+		t.Errorf("days = %v, want %v", got, want)
 	}
 }
 
@@ -223,7 +241,7 @@ func TestAKeyReadsOnlyItsOwnersTotals(t *testing.T) {
 		t.Errorf("another user's key = %d %s, want %s", rec.Code, rec.Body, empty)
 	}
 	rec := r.serve(t, "Bearer "+mine, http.MethodGet, target)
-	if got := strings.TrimSpace(rec.Body.String()); got != `{"days":[{"day":"2026-11-01","spend":0.00},{"day":"2026-11-02","spend":12.34}],`+
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"days":[{"day":"2026-11-01","spend":0.00,"paid_by_other":0.00},{"day":"2026-11-02","spend":12.34,"paid_by_other":0.00}],`+
 		`"months":[{"month":"2026-11","saved":0.00,"planned":null}],"net_worth":{"as_of":"2026-11-02","value":987.66}}` {
 		t.Errorf("the owner's key = %s", got)
 	}
@@ -415,6 +433,8 @@ func TestTheSummaryIsRateLimited(t *testing.T) {
 type day struct {
 	Day   string      `json:"day"`
 	Spend json.Number `json:"spend"`
+	// ByOther is the part of Spend on a card someone else pays.
+	ByOther json.Number `json:"paid_by_other"`
 }
 
 // reply is the summary as its reader gets it, with what is compared as text

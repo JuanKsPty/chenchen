@@ -50,18 +50,19 @@ type monthPlanArgs struct {
 }
 
 type monthPlanResult struct {
-	Month    string  `json:"month" jsonschema:"YYYY-MM"`
-	Today    string  `json:"today" jsonschema:"today in Panama, YYYY-MM-DD"`
-	State    string  `json:"state" jsonschema:"current, past or future; a past month keeps the plan it had"`
-	Planned  bool    `json:"planned" jsonschema:"false when nothing is planned for the month: then free, left, per_day and level say nothing about how the owner is doing, and spent is all the month's spending"`
-	Editable bool    `json:"editable" jsonschema:"whether the month's plan can still change: the current month and up to 24 ahead"`
-	DaysLeft int     `json:"days_left" jsonschema:"days left in the month counting today; every day of a month ahead, none of a past one"`
-	Free     string  `json:"free" jsonschema:"what is free to spend, in dollars: income.expected minus fixed_total, savings_total and purchases_total"`
-	Spent    string  `json:"spent" jsonschema:"what went out of what is free, in dollars: the month's spending that no fixed payment or planned purchase took"`
-	Left     string  `json:"left" jsonschema:"free minus spent, in dollars; negative when spending is above what is free"`
-	PerDay   *string `json:"per_day" jsonschema:"left spread over days_left, rounded down, in dollars; null when nothing is left or no day is"`
-	Level    string  `json:"level" jsonschema:"ok; near from 80% of what is free; over when spent is above free; no_free when the plan itself leaves nothing free, which is its shape and not a warning"`
-	Spending string  `json:"spending" jsonschema:"everything spent in the month, in dollars, the total spending_by_category gives: spent plus what fixed payments and planned purchases took"`
+	Month       string  `json:"month" jsonschema:"YYYY-MM"`
+	Today       string  `json:"today" jsonschema:"today in Panama, YYYY-MM-DD"`
+	State       string  `json:"state" jsonschema:"current, past or future; a past month keeps the plan it had"`
+	Planned     bool    `json:"planned" jsonschema:"false when nothing is planned for the month: then free, left, per_day and level say nothing about how the owner is doing, and spent is all the month's spending"`
+	Editable    bool    `json:"editable" jsonschema:"whether the month's plan can still change: the current month and up to 24 ahead"`
+	DaysLeft    int     `json:"days_left" jsonschema:"days left in the month counting today; every day of a month ahead, none of a past one"`
+	Free        string  `json:"free" jsonschema:"what is free to spend, in dollars: income.expected minus fixed_total, savings_total and purchases_total"`
+	Spent       string  `json:"spent" jsonschema:"what went out of what is free, in dollars: the month's spending that no fixed payment or planned purchase took and no one else pays"`
+	Left        string  `json:"left" jsonschema:"free minus spent, in dollars; negative when spending is above what is free"`
+	PerDay      *string `json:"per_day" jsonschema:"left spread over days_left, rounded down, in dollars; null when nothing is left or no day is"`
+	Level       string  `json:"level" jsonschema:"ok; near from 80% of what is free; over when spent is above free; no_free when the plan itself leaves nothing free, which is its shape and not a warning"`
+	Spending    string  `json:"spending" jsonschema:"everything spent in the month, in dollars, the total spending_by_category gives: spent plus paid_by_other plus what fixed payments and planned purchases took"`
+	PaidByOther string  `json:"paid_by_other" jsonschema:"what the month spent on cards someone else pays, in dollars: the owner's spending, but not their money, so it is not in spent and takes nothing of free"`
 	// The parts of the account: Free = income.expected − these three.
 	FixedTotal     string `json:"fixed_total" jsonschema:"what the fixed payments take: what went out for each, or what was planned until it does"`
 	SavingsTotal   string `json:"savings_total" jsonschema:"what the month sets aside, always"`
@@ -215,7 +216,7 @@ func addPlanRead(server *mcp.Server, deps Deps, userID uuid.UUID) {
 		Name: ToolMonthPlan,
 		Description: "El plan del mes de la persona al lado de lo que pasó: cuánto tiene libre para gastar (el ingreso esperado " +
 			"menos los pagos fijos, el ahorro y las compras planeadas), cuánto lleva gastado de eso, cuánto le queda y cuánto " +
-			"por día. Trae cada ingreso, pago fijo, ahorro y compra planeada con su estado, los topes por categoría, las " +
+			"por día. Lo gastado en una tarjeta que paga otra persona va aparte (paid_by_other) y no resta de lo libre. Trae cada ingreso, pago fijo, ahorro y compra planeada con su estado, los topes por categoría, las " +
 			"quincenas, las tarjetas por pagar, los avisos y, en el mes actual, lo que su historial sugiere planear y con " +
 			"cuánto llegan sus cuentas a fin de mes (projection). Úsala cuando pregunte cuánto le queda, cómo va el mes, " +
 			"qué pagos le faltan o si le alcanza hasta la quincena.",
@@ -257,7 +258,8 @@ func monthPlanOut(p plan.Plan, found []plan.Suggestion, n planNames) monthPlanRe
 		Month: p.Month.String(), Today: p.Today.String(), State: string(p.State), Planned: p.Planned,
 		Editable: p.Editable, DaysLeft: s.DaysLeft, Free: s.Free.String(), Spent: s.Spent.String(),
 		Left: s.Left.String(), PerDay: dollars(s.PerDay), Level: string(s.Level), Spending: p.Spending.String(),
-		FixedTotal: s.Fixed.String(), SavingsTotal: s.Savings.String(), PurchasesTotal: s.Purchases.String(),
+		PaidByOther: p.PaidByOther.String(),
+		FixedTotal:  s.Fixed.String(), SavingsTotal: s.Savings.String(), PurchasesTotal: s.Purchases.String(),
 		Income: planIncome{Expected: p.Income.Expected.String(), Received: p.Income.Actual.String(),
 			Unplanned: p.Income.Unplanned.String(), Items: make([]planPaycheck, 0, len(p.Income.Items))},
 		Fixed:         make([]planFixed, 0, len(p.Fixed)),

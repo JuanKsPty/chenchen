@@ -46,6 +46,20 @@ func (s *Service) Spending(ctx context.Context, userID uuid.UUID, from, to civil
 	return s.totals(ctx, store.EntryFilter{UserID: userID, From: from, To: to, AccountIDs: accounts, Kinds: store.SpendKinds}, -1)
 }
 
+// SpentByOther is the part of Spending on cards someone else pays.
+func (s *Service) SpentByOther(ctx context.Context, userID uuid.UUID, from, to civil.Date) (money.Cents, error) {
+	rows, err := s.totals(ctx, store.EntryFilter{UserID: userID, From: from, To: to, Kinds: store.SpendKinds,
+		Payer: store.PayerOther}, -1)
+	if err != nil {
+		return 0, err
+	}
+	var sum money.Cents
+	for _, r := range rows {
+		sum += r.Total
+	}
+	return sum, nil
+}
+
 // Income totals income per category.
 func (s *Service) Income(ctx context.Context, userID uuid.UUID, from, to civil.Date, accounts []uuid.UUID) ([]CategoryTotal, error) {
 	return s.totals(ctx, store.EntryFilter{UserID: userID, From: from, To: to, AccountIDs: accounts, Kinds: store.IncomeKinds}, 1)
@@ -140,6 +154,8 @@ type pointView struct {
 	Day civil.Date   `json:"day"`
 	In  money.Amount `json:"in"`
 	Out money.Amount `json:"out"`
+	// OutPaidByOther is the part of out on cards someone else pays.
+	OutPaidByOther money.Amount `json:"out_paid_by_other"`
 }
 
 func (h *Handler) flow(w http.ResponseWriter, r *http.Request) {
@@ -156,7 +172,8 @@ func (h *Handler) flow(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]pointView, 0, len(points))
 	for _, p := range points {
-		out = append(out, pointView{Day: p.Day, In: p.In.Amount(), Out: p.Out.Amount()})
+		out = append(out, pointView{Day: p.Day, In: p.In.Amount(), Out: p.Out.Amount(),
+			OutPaidByOther: p.OutByOther.Amount()})
 	}
 	httpx.JSON(w, r, http.StatusOK, map[string]any{"points": out})
 }

@@ -173,10 +173,25 @@ type EntryFilter struct {
 	CategoryIDs   []uuid.UUID
 	Uncategorized bool
 	Search        string
+	// Payer restricts to the cards the owner pays, or to those someone else
+	// does (accounts.paid_by_other); empty is all of them.
+	Payer Payer
 	// Before continues a newest-first listing after this cursor.
 	Before *EntryCursor
 	Limit  int
 }
+
+// Payer is who pays for what a movement spent.
+type Payer string
+
+const (
+	PayerOwner Payer = "owner"
+	PayerOther Payer = "other"
+)
+
+// paidByOther says a movement is on a card someone else pays: it is the
+// owner's spending, and never their money.
+const paidByOther = `EXISTS (SELECT 1 FROM accounts pa WHERE pa.id = e.account_id AND pa.paid_by_other)`
 
 // EntryCursor is a position in the newest-first order.
 type EntryCursor struct {
@@ -213,6 +228,12 @@ func (f EntryFilter) where() (string, []any, error) {
 		add("e.category_id = ANY(?)", f.CategoryIDs)
 	case f.Uncategorized:
 		conds = append(conds, "e.category_id IS NULL")
+	}
+	switch f.Payer {
+	case PayerOwner:
+		conds = append(conds, "NOT "+paidByOther)
+	case PayerOther:
+		conds = append(conds, paidByOther)
 	}
 	if s := strings.TrimSpace(f.Search); s != "" {
 		args = append(args, "%"+escapeLike(s)+"%")

@@ -80,17 +80,20 @@ type categoryRow struct {
 }
 
 type spendingResult struct {
-	From       string        `json:"from"`
-	To         string        `json:"to"`
-	Total      string        `json:"total"`
-	Categories []categoryRow `json:"categories"`
-	Note       string        `json:"note"`
+	From  string `json:"from"`
+	To    string `json:"to"`
+	Total string `json:"total"`
+	// PaidByOther is absent for income.
+	PaidByOther string        `json:"paid_by_other,omitempty" jsonschema:"the part of total on cards someone else pays, in dollars: the owner's spending, but not out of their money"`
+	Categories  []categoryRow `json:"categories"`
+	Note        string        `json:"note"`
 }
 
 type flowRow struct {
-	Month string `json:"month" jsonschema:"YYYY-MM"`
-	In    string `json:"in" jsonschema:"income, in dollars"`
-	Out   string `json:"out" jsonschema:"spending, in dollars"`
+	Month          string `json:"month" jsonschema:"YYYY-MM"`
+	In             string `json:"in" jsonschema:"income, in dollars"`
+	Out            string `json:"out" jsonschema:"spending, in dollars"`
+	OutPaidByOther string `json:"out_paid_by_other" jsonschema:"the part of out on cards someone else pays, in dollars: it never left the owner's money"`
 }
 
 type flowResult struct {
@@ -271,6 +274,13 @@ func addAnalystReads(server *mcp.Server, deps Deps, userID uuid.UUID) {
 			out.Categories = append(out.Categories, row)
 		}
 		out.Total = sum.String()
+		if !args.Income {
+			byOther, err := deps.Reports.SpentByOther(ctx, userID, from, to)
+			if err != nil {
+				return nil, spendingResult{}, err
+			}
+			out.PaidByOther = byOther.String()
+		}
 		return nil, out, nil
 	})
 
@@ -294,7 +304,8 @@ func addAnalystReads(server *mcp.Server, deps Deps, userID uuid.UUID) {
 		}
 		out := flowResult{Months: make([]flowRow, 0, len(points)), Note: "in y out en dólares positivos."}
 		for _, p := range points {
-			out.Months = append(out.Months, flowRow{Month: p.Day.String()[:7], In: p.In.String(), Out: p.Out.String()})
+			out.Months = append(out.Months, flowRow{Month: p.Day.String()[:7], In: p.In.String(), Out: p.Out.String(),
+				OutPaidByOther: p.OutByOther.String()})
 		}
 		return nil, out, nil
 	})

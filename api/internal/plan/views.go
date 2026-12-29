@@ -26,7 +26,10 @@ type View struct {
 	Purchases     []PurchaseView    `json:"purchases"`
 	Caps          []CapLineView     `json:"caps"`
 	Uncategorized UncategorizedView `json:"uncategorized"`
-	Quincenas     [2]QuincenaView   `json:"quincenas"`
+	// PaidByOther is what the month spent on cards someone else pays: in
+	// Gastos, and never in summary.spent.
+	PaidByOther money.Amount    `json:"paid_by_other"`
+	Quincenas   [2]QuincenaView `json:"quincenas"`
 	// Cards are shown beside the month and never subtracted from it.
 	Cards  []CardView  `json:"cards"`
 	Alerts []AlertView `json:"alerts"`

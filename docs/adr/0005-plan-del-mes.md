@@ -1,6 +1,6 @@
 # ADR 0005 — El plan del mes: lo que la persona decide, al lado de lo que pasó
 
-- **Estado:** aceptada
+- **Estado:** aceptada; el ADR 0007 corrige cómo cuentan las tarjetas que paga otra persona
 - **Fecha:** 2026-11-06
 
 ## Contexto
@@ -95,7 +95,9 @@ Cada valor vale para un tramo de meses, de `from_month` a `to_month` (sin fin si
 El plan no cuenta el gasto a su manera: reparte en baldes el mismo gasto de Gastos.
 
 - **Cada salida del mes cae en un solo balde:** un pago fijo, una compra planeada o lo libre
-  («Llevas»). Por eso «Llevas» más lo asignado es siempre el total de Gastos.
+  («Llevas»). Lo que se gasta en una tarjeta que paga otra persona va en el suyo y no resta
+  de lo libre (ADR 0007). Por eso «Llevas» más lo asignado más lo que paga otra persona es
+  siempre el total de Gastos.
 - **Un pago fijo que ya salió cuesta lo que se pagó,** no lo planeado. Uno que aún no sale
   guarda su monto apartado.
 - **El ahorro se aparta siempre del ingreso** y nunca suma en «Llevas»: llega a su cuenta

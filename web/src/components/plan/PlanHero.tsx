@@ -28,7 +28,8 @@
  * plan", with "Sumar a lo libre" when that would count it exactly once. It never
  * changes what is free on its own. Then the paychecks the history suggests that the
  * plan lacks, each with "Agregar" and "No" (SuggestionList). Under both columns,
- * what "Llevas" counts.
+ * what "Llevas" counts and, when the month has any, what went on a card someone else
+ * pays, which takes nothing of what is free.
  *
  * Not a live region: a refetch would read it all out again. Its figures change after
  * an edit, which the edit's toast already says.
@@ -134,6 +135,13 @@ export function PlanHero({
           {plan.state === 'past'
             ? `Usaste: lo que salió en ${monthWord(plan.month)}, sin pagos fijos ni compras planeadas.`
             : 'Llevas: lo que salió este mes, sin pagos fijos ni compras planeadas.'}
+          {plan.paid_by_other.cents > 0 && (
+            <>
+              {' '}
+              Aparte, <Amount amount={plan.paid_by_other} size="inline" /> en una tarjeta
+              que paga otra persona: no restan de lo libre.
+            </>
+          )}
         </p>
       )}
     </section>

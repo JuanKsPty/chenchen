@@ -58,6 +58,8 @@ func (n number) MarshalJSON() ([]byte, error) { return []byte(money.Cents(n).Str
 type dayView struct {
 	Day   civil.Date `json:"day"`
 	Spend number     `json:"spend"`
+	// PaidByOther is the part of spend on cards someone else pays.
+	PaidByOther number `json:"paid_by_other"`
 }
 
 type monthView struct {
@@ -81,7 +83,7 @@ type view struct {
 func newView(s Summary) view {
 	v := view{Days: make([]dayView, 0, len(s.Days)), Months: make([]monthView, 0, len(s.Months))}
 	for _, d := range s.Days {
-		v.Days = append(v.Days, dayView{Day: d.Day, Spend: number(d.Spend)})
+		v.Days = append(v.Days, dayView{Day: d.Day, Spend: number(d.Spend), PaidByOther: number(d.PaidByOther)})
 	}
 	for _, m := range s.Months {
 		v.Months = append(v.Months, monthView{Month: m.Month, Saved: number(m.Saved), Planned: (*number)(m.Planned)})

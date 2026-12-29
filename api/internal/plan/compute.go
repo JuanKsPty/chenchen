@@ -89,6 +89,8 @@ type Input struct {
 	// booked further away, and Recognition which instance each paid.
 	Movements   []store.PlanMovement
 	Recognition Recognition
+	// SpentByOther is Month's spending on cards someone else pays.
+	SpentByOther []store.PlanMovement
 	// Cards are the owner's credit cards with a statement due, shown beside
 	// the month and never subtracted.
 	Cards []store.PlanCard
@@ -208,10 +210,14 @@ type Plan struct {
 	// bank account with lines has a balance stated to start from.
 	Projection *Projection
 	// Spending is everything spent in the month, exactly what Gastos adds up,
-	// and Charged the part of it planned items took. The rest is
-	// Summary.Spent: Spending = Summary.Spent + Charged, always.
-	Spending money.Cents
-	Charged  money.Cents
+	// Charged the part of it planned items took, and PaidByOther the part on
+	// cards someone else pays, which takes nothing of what is free. The rest
+	// is Summary.Spent:
+	//
+	//	Spending = Summary.Spent + Charged + PaidByOther, always.
+	Spending    money.Cents
+	Charged     money.Cents
+	PaidByOther money.Cents
 }
 
 // Summary is the month's account:
@@ -233,7 +239,7 @@ type Summary struct {
 	Purchases money.Cents
 	Free      money.Cents
 	// Spent is what went out of what was free: the month's spending that no
-	// planned item took.
+	// planned item took and no one else pays.
 	Spent money.Cents
 	Left  money.Cents
 	// DaysLeft counts today in the current month; it is every day of a month
@@ -348,7 +354,7 @@ type Alert struct {
 // It never counts spending its own way. The month's spending is the same
 // movements Gastos adds up, and every one of them lands in exactly one
 // bucket: the purchase it bought, or the payment it paid, whichever month
-// that payment is of, or what was free. A payment that went out takes what
+// that payment is of, or what someone else pays, or what was free. A payment that went out takes what
 // was paid, not what was planned, and one still to go out keeps what was
 // planned aside. A refund on its own never settles a payment. A month the
 // owner said was paid outside keeps what was planned, which is how it
@@ -453,6 +459,7 @@ func Compute(in Input) Plan {
 	for _, c := range in.Caps {
 		p.Caps = append(p.Caps, CapLine{Cap: c})
 	}
+	charged := map[uuid.UUID]bool{}
 	for i, mv := range in.Movements {
 		if MonthOf(mv.BookedOn) != m {
 			continue
@@ -464,9 +471,15 @@ func Compute(in Input) Plan {
 				p.Income.Unplanned += mv.Amount
 			}
 		case slices.Contains(store.SpendKinds, mv.Kind):
+			kind := paidKind(i)
+			took := kind == KindFixed || kind == KindPurchase
+			if mv.PaidByOther && !took {
+				continue // SpentByOther has it
+			}
 			p.Spending -= mv.Amount
-			if kind := paidKind(i); kind == KindFixed || kind == KindPurchase {
+			if took {
 				p.Charged -= mv.Amount
+				charged[mv.ID] = true
 				continue
 			}
 			p.Summary.Spent -= mv.Amount
@@ -481,6 +494,13 @@ func Compute(in Input) Plan {
 					p.Caps[j].Spent -= mv.Amount
 				}
 			}
+		}
+	}
+
+	for _, mv := range in.SpentByOther {
+		if MonthOf(mv.BookedOn) == m && !charged[mv.ID] {
+			p.Spending -= mv.Amount
+			p.PaidByOther -= mv.Amount
 		}
 	}
 

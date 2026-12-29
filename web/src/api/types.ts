@@ -730,6 +730,8 @@ export interface FlowPoint {
   day: string
   in: Amount
   out: Amount
+  /** The part of `out` on cards someone else pays. */
+  out_paid_by_other: Amount
 }
 
 /** Two movements that look like one transfer between the owner's accounts. */
@@ -1099,6 +1101,8 @@ export interface MonthPlan {
   purchases: PlanPurchaseLine[]
   caps: PlanCapLine[]
   uncategorized: { spent: Amount; count: number }
+  /** Spent on cards someone else pays: in Gastos, never in `summary.spent`. */
+  paid_by_other: Amount
   quincenas: [PlanQuincena, PlanQuincena]
   /** The credit cards with a due date, beside the month: they never come off it. */
   cards: PlanCardDue[]
