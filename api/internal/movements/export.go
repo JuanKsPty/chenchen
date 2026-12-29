@@ -18,7 +18,7 @@ import (
 var kindNames = map[string]string{
 	store.KindIncome: "ingreso", store.KindExpense: "gasto", store.KindRefund: "reembolso",
 	store.KindFee: "comisión", store.KindInterest: "intereses", store.KindTransfer: "transferencia",
-	store.KindTrade: "compraventa",
+	store.KindTrade: "compraventa", store.KindLoan: "préstamo",
 }
 
 // Export serves GET /api/entries/export.csv: every movement matching the same

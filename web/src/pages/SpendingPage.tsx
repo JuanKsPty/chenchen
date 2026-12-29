@@ -10,6 +10,7 @@
  *   - "Plan de octubre": what is left of what the month's plan left free, and the
  *     way into it (or, this month with no plan, an invite to make one)
  *   - "Por categoría": every category by amount, "Sin categoría" last, "Ver reglas"
+ *   - "Te deben", what the owner lent and has not come back, when there is any
  *   - "Entradas de octubre" by category, and beside it (or under it) the transfers
  *     waiting for a yes or no, #transferencias, and the purchases the owner noted that
  *     their statement does not confirm, #compras
@@ -29,6 +30,7 @@ import { EmptyState, PageHeader } from '@/components/kit'
 import { usePlan } from '@/components/plan/usePlan'
 import { CAPTURES_ID, CaptureReview } from '@/components/spending/CaptureReview'
 import { IncomeByCategory, SpendingByCategory } from '@/components/spending/CategoryCards'
+import { LoansCard } from '@/components/spending/LoansCard'
 import { MonthPicker } from '@/components/spending/MonthPicker'
 import { OutflowCard } from '@/components/spending/OutflowCard'
 import { spendingPeriod, type SpendingPeriod } from '@/components/spending/period'
@@ -103,6 +105,7 @@ export function SpendingPage() {
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(22rem,100%),1fr))] items-start gap-4 lg:gap-6">
         <IncomeByCategory period={period} />
+        <LoansCard />
         <TransferSuggestions keepWhenEmpty={wantsTransfers} />
         <CaptureReview keepWhenEmpty={wantsCaptures} />
       </div>

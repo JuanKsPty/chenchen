@@ -25,12 +25,12 @@ var (
 		mcpserver.ToolListAccounts, mcpserver.ToolListMovements, mcpserver.ToolListCategories, mcpserver.ToolSpending,
 		mcpserver.ToolCashFlow, mcpserver.ToolNetWorthHistory, mcpserver.ToolExplainDrift, mcpserver.ToolTransferSuggest, mcpserver.ToolPortfolio,
 		mcpserver.ToolListRules, mcpserver.ToolListPending, mcpserver.ToolSyncPlan, mcpserver.ToolImportStatus,
-		mcpserver.ToolMonthPlan,
+		mcpserver.ToolMonthPlan, mcpserver.ToolListLoans,
 	}
 	writeTools = []string{
 		mcpserver.ToolNotePurchase, mcpserver.ToolSetCategory, mcpserver.ToolSetNote, mcpserver.ToolPrepareImport,
 		mcpserver.ToolProposeRule, mcpserver.ToolProposeTransfer, mcpserver.ToolProposeCheckpoint,
-		mcpserver.ToolSavePlanItem, mcpserver.ToolRemovePlanItem,
+		mcpserver.ToolSavePlanItem, mcpserver.ToolRemovePlanItem, mcpserver.ToolSetLoan,
 	}
 )
 
@@ -217,6 +217,7 @@ func TestAConnectionSeesOnlyItsOwner(t *testing.T) {
 		{mcpserver.ToolSetNote, map[string]any{"movement_id": movement.String(), "note": "mía"}},
 		{mcpserver.ToolSetNote, map[string]any{"movement_id": theirs.ID.String(), "note": "mía"}},
 		{mcpserver.ToolSetCategory, map[string]any{"movement_id": movement.String(), "category_id": nil}},
+		{mcpserver.ToolSetLoan, map[string]any{"movement_id": movement.String(), "person": "Ana"}},
 	} {
 		var out map[string]any
 		failed, text := call(t, cs, tt.tool, tt.args, &out)
@@ -674,4 +675,57 @@ func (r *rig) category(t *testing.T, user uuid.UUID) uuid.UUID {
 		t.Fatal(err)
 	}
 	return id
+}
+
+// Claude marks a loan and its return, reads who owes what, and undoes it. A
+// purchase the owner noted cannot be one.
+func TestClaudeKeepsLoans(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	r.importAsOwner(t, r.owner, "julio.csv", july)
+	line := r.lineOf(t, r.owner)
+	e, err := r.db.Q().EntryByID(ctx, r.owner, line)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs := r.client(t, first(r.connect(t, r.owner, oauth.ScopeRead, oauth.ScopeWrite)))
+	var set struct {
+		Movement struct {
+			Kind   string `json:"kind"`
+			Person string `json:"loan_person"`
+			Amount string `json:"amount"`
+		} `json:"movement"`
+	}
+	mustCall(t, cs, mcpserver.ToolSetLoan, map[string]any{"movement_id": line.String(), "person": "Ana"}, &set)
+	if set.Movement.Kind != store.KindLoan || set.Movement.Person != "Ana" || set.Movement.Amount != e.Amount.String() {
+		t.Errorf("set_loan = %+v", set)
+	}
+	var list struct {
+		Loans []struct {
+			Person    string `json:"person"`
+			Owed      string `json:"owed"`
+			Movements []any  `json:"movements"`
+		} `json:"loans"`
+		Total string `json:"total"`
+	}
+	mustCall(t, cs, mcpserver.ToolListLoans, nil, &list)
+	if len(list.Loans) != 1 || list.Loans[0].Person != "Ana" || list.Loans[0].Owed != (-e.Amount).String() ||
+		len(list.Loans[0].Movements) != 1 || list.Total != max(-e.Amount, 0).String() {
+		t.Errorf("list_loans = %+v, for a movement of %s", list, e.Amount)
+	}
+	mustCall(t, cs, mcpserver.ToolSetLoan, map[string]any{"movement_id": line.String(), "person": ""}, nil)
+	mustCall(t, cs, mcpserver.ToolListLoans, nil, &list)
+	if len(list.Loans) != 0 {
+		t.Errorf("after undoing, list_loans = %+v", list)
+	}
+
+	purchase, err := r.captures.Add(ctx, r.owner, captures.AddInput{Channel: store.ChannelManual,
+		AccountID: r.card(t, r.owner, "1111").ID, Amount: 500, Merchant: "PAN"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if failed, text := call(t, cs, mcpserver.ToolSetLoan,
+		map[string]any{"movement_id": purchase.ID.String(), "person": "Ana"}, nil); !failed {
+		t.Errorf("a noted purchase became a loan: %s", text)
+	}
 }

@@ -23,10 +23,13 @@ const (
 	KindInterest = "interest"
 	KindTransfer = "transfer"
 	KindTrade    = "trade"
+	// KindLoan is money the owner lent, or that came back (ADR-0008). Only
+	// the owner says so: it is always a UserKind, never a Kind.
+	KindLoan = "loan"
 )
 
 // SpendKinds are what counts as spending. A refund is positive and so reduces
-// the total; transfers and trades never count.
+// the total; transfers, trades and loans never count.
 var SpendKinds = []string{KindExpense, KindFee, KindInterest, KindRefund}
 
 // IncomeKinds are what counts as income.
@@ -81,6 +84,9 @@ type Entry struct {
 	// linked to it. Only the movement lists fill it (with NotedPurchases):
 	// anywhere else nil says nothing.
 	Noted *NotedPurchase
+	// LoanPerson is who a line with kind loan was lent to, or came back from.
+	// Only movements.Service fills it (with LoanPeople).
+	LoanPerson string
 }
 
 // EffectiveKind is what reports treat the entry as.

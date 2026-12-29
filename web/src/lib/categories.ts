@@ -6,6 +6,7 @@ import {
   CircleDashedIcon,
   CircleHelpIcon,
   GraduationCapIcon,
+  HandCoinsIcon,
   HeartPulseIcon,
   HouseIcon,
   LandmarkIcon,
@@ -33,6 +34,7 @@ import type { Category, CategoryNode, Entry } from '@/api/types'
  *                             circle-dashed when the name is not one we know
  *   UNCATEGORIZED_ICON        circle-help: "Sin categoría", a to-do, not an error
  *   TRANSFER_ICON             arrow-left-right: a transfer between the owner's accounts
+ *   LOAN_ICON                 hand-coins: money lent, or given back
  *   UNCATEGORIZED_LABEL       "Sin categoría"
  *   movementCategory(entry, categoryName?)
  *                             { label, icon, pending } for a movement's tile and meta
@@ -44,6 +46,7 @@ import type { Category, CategoryNode, Entry } from '@/api/types'
 export const UNCATEGORIZED_LABEL = 'Sin categoría'
 export const UNCATEGORIZED_ICON: LucideIcon = CircleHelpIcon
 export const TRANSFER_ICON: LucideIcon = ArrowLeftRightIcon
+export const LOAN_ICON: LucideIcon = HandCoinsIcon
 
 /** Every category's name by id, children as "Padre › Hija". */
 export function categoryNames(tree: CategoryNode[] | undefined): Map<string, string> {
@@ -124,9 +127,17 @@ export function categoryIcon(name: string | undefined | null): LucideIcon {
 
 /** How a movement is labelled: its category, or why it has none. */
 export function movementCategory(
-  entry: Pick<Entry, 'kind'>,
+  entry: Pick<Entry, 'kind' | 'loan_person' | 'amount'>,
   categoryName: string | undefined,
 ): { label: string; icon: LucideIcon; pending: boolean } {
+  if (entry.kind === 'loan') {
+    const what = entry.amount.cents < 0 ? 'Préstamo a' : 'Devolución de'
+    return {
+      label: entry.loan_person ? `${what} ${entry.loan_person}` : 'Préstamo',
+      icon: LOAN_ICON,
+      pending: false,
+    }
+  }
   if (categoryName) {
     return { label: categoryName, icon: categoryIcon(categoryName), pending: false }
   }

@@ -17,7 +17,7 @@ type TransferCandidate struct {
 
 // TransferCandidates finds unmatched pairs: equal and opposite amounts, in
 // different accounts of the same user, booked within window days of each
-// other, not both already transfers, and never rejected. from and to bound
+// other, not both already transfers, neither a loan, and never rejected. from and to bound
 // the dates considered; zero means unbounded. Printed lines only, never
 // captures (ADR-0002): a purchase the owner noted is not half of a transfer.
 func (q *Queries) TransferCandidates(ctx context.Context, userID uuid.UUID, window int, from, to civil.Date) ([]TransferCandidate, error) {
@@ -28,7 +28,8 @@ func (q *Queries) TransferCandidates(ctx context.Context, userID uuid.UUID, wind
 		              AND i.amount_cents = -o.amount_cents
 		              AND abs(i.booked_on - o.booked_on) <= $2
 		WHERE o.user_id = $1 AND o.amount_cents < 0
-		  AND COALESCE(o.user_kind, o.kind) <> 'trade' AND COALESCE(i.user_kind, i.kind) <> 'trade'
+		  AND COALESCE(o.user_kind, o.kind) NOT IN ('trade', 'loan')
+		  AND COALESCE(i.user_kind, i.kind) NOT IN ('trade', 'loan')
 		  AND NOT (COALESCE(o.user_kind, o.kind) = 'transfer' AND COALESCE(i.user_kind, i.kind) = 'transfer')
 		  AND ($3::date IS NULL OR o.booked_on >= $3 OR i.booked_on >= $3)
 		  AND ($4::date IS NULL OR o.booked_on <= $4 OR i.booked_on <= $4)

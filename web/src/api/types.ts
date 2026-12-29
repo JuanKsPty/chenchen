@@ -234,10 +234,11 @@ export interface SecurityStatus {
 
 /**
  * What a movement counts as. A transfer between the owner's own accounts and a
- * trade never count as spending or income.
+ * trade never count as spending or income, and neither does a loan: money the owner
+ * lent, or that came back.
  */
 export type EntryKind =
-  'income' | 'expense' | 'refund' | 'fee' | 'interest' | 'transfer' | 'trade'
+  'income' | 'expense' | 'refund' | 'fee' | 'interest' | 'transfer' | 'trade' | 'loan'
 
 /**
  * One line a statement or IBKR printed, or a purchase the owner noted that no
@@ -290,6 +291,19 @@ export interface Entry {
    * for them only fits a fixed payment, so it is never offered on its own.
    */
   rule_hint_person?: boolean
+  /** On a loan, who it was lent to or came back from. */
+  loan_person?: string
+}
+
+/** What the owner lent one person, and what came back. */
+export interface Loan {
+  person: string
+  lent: Amount
+  returned: Amount
+  /** Zero when settled, negative when more came back than was lent. */
+  owed: Amount
+  /** Newest first. */
+  movements: Entry[]
 }
 
 /** What a rule's text would reach before it exists. */

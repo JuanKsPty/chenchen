@@ -8,8 +8,8 @@
 // What a movement *is* — its amount, dates and account — came from a document,
 // or from what the owner noted, and cannot be edited here. What it *means*
 // can: its category, a note, and whether a printed line is a transfer between
-// the owner's own accounts. A noted purchase is always spending, never a
-// transfer.
+// the owner's own accounts or money lent to someone (ADR-0008). A noted
+// purchase is always spending, never either.
 package movements
 
 import (
@@ -84,6 +84,9 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, q Query) (Page, er
 	if err := s.fillNoted(ctx, userID, page.Entries); err != nil {
 		return Page{}, err
 	}
+	if err := s.fillLoans(ctx, userID, page.Entries); err != nil {
+		return Page{}, err
+	}
 	return page, nil
 }
 
@@ -134,7 +137,14 @@ func (s *Service) Get(ctx context.Context, userID, id uuid.UUID) (store.Entry, e
 	if errors.Is(err, store.ErrNotFound) {
 		e, err = s.db.Q().CaptureAsEntry(ctx, userID, id)
 	}
-	return e, notFound(err)
+	if err != nil {
+		return e, notFound(err)
+	}
+	one := []store.Entry{e}
+	if err := s.fillLoans(ctx, userID, one); err != nil {
+		return store.Entry{}, err
+	}
+	return one[0], nil
 }
 
 // SetCategory files a movement under one of the user's categories, or clears
@@ -222,8 +232,8 @@ func (s *Service) SetNote(ctx context.Context, userID, id uuid.UUID, note string
 
 // SetTransfer marks a printed line as a transfer between the owner's own
 // accounts, so it never counts as spending or income — or, with false,
-// restores what the importer decided. A noted purchase is spending either way:
-// ErrCaptureNotTransfer.
+// restores what the importer decided. Either way it stops being a loan. A
+// noted purchase is spending either way: ErrCaptureNotTransfer.
 func (s *Service) SetTransfer(ctx context.Context, userID, id uuid.UUID, transfer bool) (store.Entry, error) {
 	e, err := s.Get(ctx, userID, id)
 	if err != nil {
@@ -246,7 +256,13 @@ func (s *Service) SetTransfer(ctx context.Context, userID, id uuid.UUID, transfe
 		}
 		kind = &k
 	}
-	if err := s.db.Q().SetEntryUserKind(ctx, userID, id, kind); err != nil {
+	err = s.db.InTx(ctx, func(q *store.Queries) error {
+		if err := q.SetEntryUserKind(ctx, userID, id, kind); err != nil {
+			return err
+		}
+		return q.DeleteLoan(ctx, userID, id)
+	})
+	if err != nil {
 		return store.Entry{}, notFound(err)
 	}
 	return s.Get(ctx, userID, id)

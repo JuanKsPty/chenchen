@@ -37,6 +37,7 @@ import { Button } from '@/components/ui/button'
 import { DESKTOP_QUERY, useMediaQuery } from '@/components/shell/media'
 import { shortAccountLabel } from '@/lib/account'
 import {
+  LOAN_ICON,
   UNCATEGORIZED_ICON,
   UNCATEGORIZED_LABEL,
   categoryIcon,
@@ -67,6 +68,7 @@ const KINDS: Array<{ kind: EntryKind; label: string; chip: string; icon: LucideI
     chip: 'Compraventa de valores',
     icon: TrendingUpIcon,
   },
+  { kind: 'loan', label: 'Préstamos', chip: 'Préstamos', icon: LOAN_ICON },
 ]
 
 /** The value that stands for "Sin categoría" in the category picker. */

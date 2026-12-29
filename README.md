@@ -110,6 +110,8 @@ Lo que el banco ya dice en la línea también cuenta, esté o no la otra cuenta 
 - La comisión del banco es `fee`.
 
 Las transferencias y la compraventa de valores **nunca** cuentan como gasto ni ingreso.
+Tampoco lo que prestas ni lo que te devuelven: lo marcas tú en el movimiento, con el nombre
+de la persona, y Gastos dice cuánto te deben ([ADR 0008](docs/adr/0008-prestamos-por-cobrar.md)).
 Gasto es gasto + comisiones + intereses − reembolsos, e ingreso es ingreso, con el
 mismo filtro para Movimientos, el CSV, Gastos y el asistente.
 
@@ -245,6 +247,7 @@ Claude (claude.ai, su app y Claude Code), con un token propio por OAuth
 ([ADR 0004](docs/adr/0004-claude-por-mcp.md)). Ahí lee lo mismo, más
 `list_pending_purchases`, `sync_plan` e `import_status`. Si la persona lo permite, además
 anota compras (`note_purchase`), pone categoría y nota (`set_category`, `set_note`),
+marca lo que prestaste (`set_loan`),
 guarda y quita cosas de tu plan del mes (`save_plan_item`, `remove_plan_item`) y entrega
 estados de cuenta (`prepare_import`). Nada de eso mueve un saldo, salvo el archivo que
 generó el propio banco, que entra solo si continúa una cuenta que ya existe y cuadra con

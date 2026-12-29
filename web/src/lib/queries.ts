@@ -96,6 +96,7 @@ export const keys = {
   ruleReach: (text: string) => ['rules', 'reach', text] as const,
   proposals: ['proposals'] as const,
   transfers: ['transfer-suggestions'] as const,
+  loans: ['loans'] as const,
   captures: ['captures'] as const,
   captureReview: ['captures', 'review'] as const,
   statementUploads: ['statement-uploads'] as const,
@@ -124,6 +125,7 @@ const MONEY_KEYS = [
   'reports',
   'reconciliation',
   keys.transfers[0],
+  keys.loans[0],
   keys.captures[0],
 ] as const
 
@@ -285,6 +287,11 @@ export function useEntryPages(query: Omit<EntryQuery, 'cursor'>) {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => (last.has_more ? last.next_cursor : undefined),
   })
+}
+
+/** What the owner lent, by person, who owes the most first. */
+export function useLoans() {
+  return useQuery({ queryKey: keys.loans, queryFn: api.fetchLoans })
 }
 
 export function useUpdateEntry() {

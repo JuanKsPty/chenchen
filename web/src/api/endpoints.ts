@@ -1,5 +1,6 @@
 import { request, requestFile, requestUpload } from './client'
 import type {
+  Loan,
   AccountList,
   Account,
   Capture,
@@ -207,7 +208,11 @@ export interface EntryPatch {
   note?: string
   /** Marks a movement as a transfer between the owner's own accounts, or undoes it. */
   transfer?: boolean
+  /** Money lent to them, or given back by them; '' says it is not a loan. */
+  loan_person?: string
 }
+
+export const fetchLoans = () => request<{ loans: Loan[] }>('/api/loans')
 
 export const updateEntry = (id: string, patch: EntryPatch) =>
   request<Entry>(`/api/entries/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch })

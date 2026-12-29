@@ -128,7 +128,7 @@ func ParseQuery(r *http.Request) (Query, error) {
 func validKind(k string) bool {
 	switch k {
 	case store.KindIncome, store.KindExpense, store.KindRefund, store.KindFee,
-		store.KindInterest, store.KindTransfer, store.KindTrade:
+		store.KindInterest, store.KindTransfer, store.KindTrade, store.KindLoan:
 		return true
 	}
 	return false
@@ -140,6 +140,9 @@ type updateRequest struct {
 	CategoryID json.RawMessage `json:"category_id"`
 	Note       *string         `json:"note"`
 	Transfer   *bool           `json:"transfer"`
+	// LoanPerson says the line is money lent to them, or given back; ""
+	// says it is not a loan.
+	LoanPerson *string `json:"loan_person"`
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
@@ -165,6 +168,12 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	// category does not half apply.
 	if body.Transfer != nil && e.Origin == store.OriginCapture {
 		httpx.Fail(w, r, translate(ErrCaptureNotTransfer))
+		return
+	}
+	lends := body.LoanPerson != nil && strings.TrimSpace(*body.LoanPerson) != ""
+	if lends && (e.Origin == store.OriginCapture || e.Kind == store.KindTrade ||
+		(body.Transfer != nil && *body.Transfer)) {
+		httpx.Fail(w, r, translate(ErrCannotBeLoan))
 		return
 	}
 	if len(body.CategoryID) > 0 {
@@ -199,6 +208,13 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// After the transfer, so a line can go from one to the other in one request.
+	if body.LoanPerson != nil {
+		if e, err = h.svc.SetLoan(ctx, userID, id, *body.LoanPerson); err != nil {
+			httpx.Fail(w, r, translate(err))
+			return
+		}
+	}
 	httpx.JSON(w, r, http.StatusOK, NewView(e))
 }
 
@@ -211,6 +227,10 @@ func translate(err error) error {
 	case errors.Is(err, ErrCaptureNotTransfer):
 		return httpx.Unprocessable("capture_not_transfer",
 			"Una compra anotada no puede ser una transferencia.").WithCause(err)
+	case errors.Is(err, ErrCannotBeLoan):
+		return httpx.Unprocessable("not_a_loan", "Este movimiento no puede ser un préstamo.").WithCause(err)
+	case errors.Is(err, ErrPersonInvalid):
+		return httpx.Invalid(map[string]string{"loan_person": "El nombre admite como máximo 60 caracteres."}).WithCause(err)
 	default:
 		return categories.TranslateError(err)
 	}
@@ -266,6 +286,8 @@ type View struct {
 	CategoryID     *uuid.UUID    `json:"category_id,omitempty"`
 	CategorySource *string       `json:"category_source,omitempty"`
 	Note           string        `json:"note,omitempty"`
+	// LoanPerson is, on a loan, who it was lent to or came back from.
+	LoanPerson string `json:"loan_person,omitempty"`
 	// Origin is "statement" for a printed line and "capture" for a purchase
 	// the owner noted that no statement has printed yet: it counts as
 	// spending but is not in the balance. CaptureSource says how it was
@@ -299,7 +321,7 @@ func NewView(e store.Entry) View {
 		ID: e.ID, AccountID: e.AccountID, BookedOn: e.BookedOn, PostedOn: e.PostedOn, BookedAt: e.BookedAt,
 		Amount: e.Amount.Amount(), Kind: e.EffectiveKind(), ImportedKind: e.Kind, Description: e.Description,
 		BankRef: e.BankRef, BankCategory: e.BankCategory, CategoryID: e.CategoryID,
-		CategorySource: e.CategorySource, Note: e.Note, Origin: e.Origin, CaptureSource: e.CaptureSource,
+		CategorySource: e.CategorySource, Note: e.Note, LoanPerson: e.LoanPerson, Origin: e.Origin, CaptureSource: e.CaptureSource,
 	}
 	if e.BankBalance != nil {
 		b := e.BankBalance.Amount()
