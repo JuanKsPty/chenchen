@@ -15,6 +15,7 @@ import (
 	"github.com/JuanKsPty/chenchen/api/internal/captures"
 	"github.com/JuanKsPty/chenchen/api/internal/civil"
 	"github.com/JuanKsPty/chenchen/api/internal/mcpserver"
+	"github.com/JuanKsPty/chenchen/api/internal/money"
 	"github.com/JuanKsPty/chenchen/api/internal/oauth"
 	"github.com/JuanKsPty/chenchen/api/internal/store"
 )
@@ -136,6 +137,37 @@ func TestToolsFollowTheTokensScopes(t *testing.T) {
 	}
 	if n := r.count(t, "captures"); n != 0 {
 		t.Errorf("captures = %d", n)
+	}
+}
+
+// What is on a card someone else pays waits for no statement, so it is listed
+// apart from what does.
+func TestPendingPurchasesSomeoneElsePaysAreApart(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	own := r.card(t, r.owner, "1111")
+	fathers, err := r.db.Q().CreateHandCard(ctx, r.owner, uuid.New(), "Tarjeta de papá", "4321")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for account, amount := range map[uuid.UUID]money.Cents{own.ID: 1250, fathers.ID: 4000} {
+		if _, err := r.captures.Add(ctx, r.owner, captures.AddInput{AccountID: account, Amount: amount, Merchant: "Kiosco"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	type purchase struct {
+		AccountID string `json:"account_id"`
+	}
+	var got struct {
+		Purchases   []purchase `json:"purchases"`
+		Total       string     `json:"total"`
+		PaidByOther []purchase `json:"paid_by_other"`
+		OtherTotal  string     `json:"paid_by_other_total"`
+	}
+	mustCall(t, r.client(t, first(r.connect(t, r.owner, oauth.ScopeRead))), mcpserver.ToolListPending, nil, &got)
+	if len(got.Purchases) != 1 || got.Purchases[0].AccountID != own.ID.String() || got.Total != "12.50" ||
+		len(got.PaidByOther) != 1 || got.PaidByOther[0].AccountID != fathers.ID.String() || got.OtherTotal != "40.00" {
+		t.Errorf("list_pending_purchases = %+v", got)
 	}
 }
 

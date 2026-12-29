@@ -3,6 +3,8 @@
  *
  * The month's headline card (C-Gastos-Desktop): "Salidas de octubre" over the total
  * in display, a short line under it ("Al 24 oct. Septiembre cerró en $3,288.09."),
+ * then, when some of it went on a card someone else pays, how much of the total is the
+ * owner's money and how much is not,
  * and beside it, or under it on a narrow screen, "Entradas y salidas" for the four
  * months ending with this one. Transfers between the owner's accounts and trades
  * are not in either figure (the flow report leaves them out).
@@ -36,6 +38,7 @@ export function OutflowCard({ period }: { period: SpendingPeriod }) {
     const point = byMonth.get(month)
     return { month, in: point?.in.cents ?? 0, out: point?.out.cents ?? 0 }
   })
+  const byOther = byMonth.get(period.month)?.out_paid_by_other.cents ?? 0
   const thisMonth = months[MONTHS_SHOWN - 1]
   const lastMonth = months[MONTHS_SHOWN - 2]
 
@@ -80,6 +83,13 @@ export function OutflowCard({ period }: { period: SpendingPeriod }) {
               )}
             </p>
           )
+        )}
+        {byOther > 0 && (
+          <p className="text-small font-medium text-pretty text-muted-foreground">
+            <Amount amount={(thisMonth?.out ?? 0) - byOther} size="inline" /> de tu bolsillo
+            y <Amount amount={byOther} size="inline" /> en una tarjeta que paga otra
+            persona.
+          </p>
         )}
       </div>
 

@@ -778,6 +778,10 @@ func (s *Service) Month(ctx context.Context, userID uuid.UUID, m Month) (Plan, e
 	if err != nil {
 		return Plan{}, err
 	}
+	byOther, err := q.PlanSpentByOther(ctx, userID, m.First(), m.Last())
+	if err != nil {
+		return Plan{}, err
+	}
 	var said []Link
 	if len(versions) > 0 {
 		if said, err = links(ctx, q, userID, before, after); err != nil {
@@ -803,7 +807,7 @@ func (s *Service) Month(ctx context.Context, userID uuid.UUID, m Month) (Plan, e
 	rec := MatchBeside(instances, movements, said, transfers, bought)
 	p := Compute(Input{
 		Month: m, Today: today, Instances: instances, Caps: caps, Parents: parents, Movements: movements,
-		Recognition: rec, Cards: cards, Purchases: purchases, Bought: bought, Balances: balances, Saved: saved,
+		Recognition: rec, SpentByOther: byOther, Cards: cards, Purchases: purchases, Bought: bought, Balances: balances, Saved: saved,
 	})
 	if p.State != StateCurrent {
 		return p, nil

@@ -55,6 +55,8 @@ type FlowPoint struct {
 	Day civil.Date
 	In  money.Cents
 	Out money.Cents
+	// OutByOther is the part of Out on cards someone else pays.
+	OutByOther money.Cents
 }
 
 // Flow totals income and spending per day or per month. Transfers and trades
@@ -75,7 +77,8 @@ func (q *Queries) Flow(ctx context.Context, userID uuid.UUID, accountIDs []uuid.
 	rows, err := q.q.Query(ctx, `
 		SELECT `+bucket+` AS day,
 		       COALESCE(SUM(e.amount_cents) FILTER (WHERE COALESCE(e.user_kind, e.kind)::text = ANY($`+strconv.Itoa(len(args))+`)), 0),
-		       COALESCE(-SUM(e.amount_cents) FILTER (WHERE NOT (COALESCE(e.user_kind, e.kind)::text = ANY($`+strconv.Itoa(len(args))+`))), 0)
+		       COALESCE(-SUM(e.amount_cents) FILTER (WHERE NOT (COALESCE(e.user_kind, e.kind)::text = ANY($`+strconv.Itoa(len(args))+`))), 0),
+		       COALESCE(-SUM(e.amount_cents) FILTER (WHERE NOT (COALESCE(e.user_kind, e.kind)::text = ANY($`+strconv.Itoa(len(args))+`)) AND `+paidByOther+`), 0)
 		FROM `+movementSource+` WHERE `+where+`
 		GROUP BY day ORDER BY day`, args...)
 	if err != nil {
@@ -85,12 +88,13 @@ func (q *Queries) Flow(ctx context.Context, userID uuid.UUID, accountIDs []uuid.
 	var out []FlowPoint
 	for rows.Next() {
 		var p FlowPoint
-		var in, outflow int64
+		var in, outflow, byOther int64
 		var day time.Time
-		if err := rows.Scan(&day, &in, &outflow); err != nil {
+		if err := rows.Scan(&day, &in, &outflow, &byOther); err != nil {
 			return nil, wrap("store.Flow", err)
 		}
 		p.Day, p.In, p.Out = civil.Of(day.UTC()), money.Cents(in), money.Cents(outflow)
+		p.OutByOther = money.Cents(byOther)
 		out = append(out, p)
 	}
 	return out, wrap("store.Flow", rows.Err())

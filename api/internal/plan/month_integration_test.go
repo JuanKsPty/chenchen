@@ -139,9 +139,11 @@ func TestThePlanSpendsExactlyWhatGastosSpends(t *testing.T) {
 		t.Fatalf("Gastos adds up %s; the fixture is not what this test assumes", gastos)
 	}
 	wantCents(t, "the plan's spending", p.Spending, gastos)
-	wantCents(t, "what went out of what is free and what the payment took", p.Summary.Spent+p.Charged, gastos)
+	wantCents(t, "what is free, what the payment took and what someone else pays", p.Summary.Spent+p.Charged+p.PaidByOther, gastos)
 	wantCents(t, "what the payment took", p.Charged, 3267)
-	wantCents(t, "what went out of what is free", p.Summary.Spent, 7350)
+	// Their father's card is spending, and takes nothing of what is free.
+	wantCents(t, "what someone else pays", p.PaidByOther, 4000)
+	wantCents(t, "what went out of what is free", p.Summary.Spent, 3350)
 
 	flow, err := reports.NewService(f.db).Flow(ctx, f.user, nov26.First(), nov26.Last(), true)
 	if err != nil || len(flow) != 1 {
@@ -149,6 +151,55 @@ func TestThePlanSpendsExactlyWhatGastosSpends(t *testing.T) {
 	}
 	wantCents(t, "the income that came in", p.Income.Actual, flow[0].In)
 	wantCents(t, "the month's flow out", flow[0].Out, gastos)
+	wantCents(t, "the flow someone else pays", flow[0].OutByOther, 4000)
+	byOther, err := reports.NewService(f.db).SpentByOther(ctx, f.user, nov26.First(), nov26.Last())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCents(t, "the part of Gastos someone else pays", byOther, 4000)
+}
+
+// A card someone else pays never touches what is free, a cap or a quincena,
+// and nothing on it is recognised as a payment by itself: only when the owner
+// says so (ADR-0007).
+func TestWhatSomeoneElsePaysTakesNothingOfWhatIsFree(t *testing.T) {
+	f := newFixture(t)
+	fathers, err := f.db.Q().CreateHandCard(context.Background(), f.user, uuid.New(), "Tarjeta de papá", "4321")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.save(t, uuid.New(), paycheck(nov26, 100000, 1))
+	gym := uuid.New()
+	f.save(t, gym, named(payment(nov26, 2500, 3), "Gimnasio", "GIMNASIO"))
+	noted := f.noted(t, fathers.ID, on(nov26, 3), 2500, "Gimnasio")
+	f.noted(t, fathers.ID, on(nov26, 4), 200000, "Pasajes")
+
+	p := f.month(t, nov26)
+	if l := fixedLine(t, p, gym); len(l.Movements) != 0 || len(l.Candidates) != 0 {
+		t.Errorf("the gym = %+v; a purchase someone else pays is not its payment", l)
+	}
+	wantCents(t, "the spending", p.Spending, 202500)
+	wantCents(t, "what someone else pays", p.PaidByOther, 202500)
+	wantCents(t, "what went out of what is free", p.Summary.Spent, 0)
+	wantCents(t, "what is left", p.Summary.Left, 97500)
+	wantCents(t, "the uncategorized", p.Uncategorized.Spent, 0)
+	wantCents(t, "the quincena", p.Quincenas[0].Spent, 0)
+	for _, a := range p.Alerts {
+		if a.Kind == plan.AlertFree {
+			t.Errorf("the plan alerts %+v over money that is not the owner's", a)
+		}
+	}
+
+	// The owner says it paid the gym: it counts there, and once.
+	f.says(t, gym, nov26, noted, plan.DecisionAssign)
+	p = f.month(t, nov26)
+	if l := fixedLine(t, p, gym); !paidBy(l, noted) {
+		t.Errorf("the gym = %+v, want the purchase the owner linked", l)
+	}
+	wantCents(t, "the spending once linked", p.Spending, 202500)
+	wantCents(t, "what the payment took", p.Charged, 2500)
+	wantCents(t, "what someone else pays once linked", p.PaidByOther, 200000)
+	wantCents(t, "what went out of what is free once linked", p.Summary.Spent, 0)
 }
 
 func TestEveryOutflowOfTheMonthLandsInExactlyOneBucket(t *testing.T) {

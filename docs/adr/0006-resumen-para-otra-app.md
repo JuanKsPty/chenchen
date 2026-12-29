@@ -19,7 +19,7 @@ hora de Panamá y hasta 366 días:
 
 ```json
 {
-  "days": [{ "day": "2027-01-03", "spend": 12.50 }],
+  "days": [{ "day": "2027-01-03", "spend": 12.50, "paid_by_other": 4.00 }],
   "months": [{ "month": "2027-01", "saved": 100.00, "planned": 150.00 }],
   "net_worth": { "as_of": "2027-01-03", "value": 1000.00 }
 }
@@ -32,6 +32,8 @@ los centavos sin pasar por un `float`.
 
 - **`days[].spend`** es el gasto de Gastos: gasto, comisiones e intereses menos
   reembolsos, sin transferencias. Un día con más reembolsos que gastos es negativo.
+- **`days[].paid_by_other`** es la parte de `spend` en tarjetas que paga otra persona
+  (ADR 0007).
 - **Las compras anotadas pendientes cuentan,** igual que en Gastos (ADR 0002). Cuando llega
   su línea, cuenta la línea en el día que imprimió el banco, así que un día ya leído puede
   cambiar: quien lee vuelve a pedir los días recientes.

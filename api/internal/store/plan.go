@@ -349,26 +349,42 @@ type PlanMovement struct {
 	CategoryID   *uuid.UUID
 	BankCategory string
 	Description  string
+	// PaidByOther says it is on a card someone else pays. Only a movement the
+	// owner linked to an item is read with it (PlanMovementsByID).
+	PaidByOther bool
 }
 
 // PlanMovements lists the user's spending and income booked from from to to,
-// both inclusive, oldest first: the same rows movementSource gives Gastos and
-// the month's flow, so the plan can never count a movement they do not. It
-// reads no raw columns, since three months of movements are read on every
-// look at the plan.
+// both inclusive, oldest first, but for the cards someone else pays, which
+// take nothing of what the owner has (ADR-0007): the same rows movementSource
+// gives Gastos and the month's flow, so the plan can never count a movement
+// they do not. It reads no raw columns, since three months of movements are
+// read on every look at the plan.
 func (q *Queries) PlanMovements(ctx context.Context, userID uuid.UUID, from, to civil.Date) ([]PlanMovement, error) {
-	where, args, err := EntryFilter{UserID: userID, From: from, To: to, Kinds: planKinds}.where()
+	where, args, err := EntryFilter{UserID: userID, From: from, To: to, Kinds: planKinds, Payer: PayerOwner}.where()
 	if err != nil {
 		return nil, err
 	}
 	return q.planMovements(ctx, "store.PlanMovements", where, args)
 }
 
+// PlanSpentByOther lists the user's spending on cards someone else pays,
+// booked from from to to, both inclusive, oldest first: the part of Gastos
+// PlanMovements leaves out.
+func (q *Queries) PlanSpentByOther(ctx context.Context, userID uuid.UUID, from, to civil.Date) ([]PlanMovement, error) {
+	where, args, err := EntryFilter{UserID: userID, From: from, To: to, Kinds: SpendKinds, Payer: PayerOther}.where()
+	if err != nil {
+		return nil, err
+	}
+	return q.planMovements(ctx, "store.PlanSpentByOther", where, args)
+}
+
 // PlanMovementsByID lists those of the given movements that the plan reads,
 // oldest first: what an owner's link names beyond the months PlanMovements
 // read, such as a payment for next month made in the month after it. A
 // movement that is not spending or income, or not the user's, is left out,
-// as PlanMovements would leave it.
+// as PlanMovements would leave it. One on a card someone else pays is not:
+// what the owner says pays an item does.
 func (q *Queries) PlanMovementsByID(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) ([]PlanMovement, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -407,7 +423,7 @@ func (q *Queries) PlanOutflowsNear(ctx context.Context, userID uuid.UUID, ranges
 			to = r.To
 		}
 	}
-	where, args, err := EntryFilter{UserID: userID, From: from, To: to, Kinds: []string{KindExpense}}.where()
+	where, args, err := EntryFilter{UserID: userID, From: from, To: to, Kinds: []string{KindExpense}, Payer: PayerOwner}.where()
 	if err != nil {
 		return nil, err
 	}
@@ -438,7 +454,7 @@ func (q *Queries) PlanTransfersOut(ctx context.Context, userID uuid.UUID, from, 
 func (q *Queries) planMovements(ctx context.Context, op, where string, args []any) ([]PlanMovement, error) {
 	rows, err := q.q.Query(ctx, `
 		SELECT e.id, e.origin, e.account_id, e.booked_on, e.amount_cents, COALESCE(e.user_kind, e.kind)::text,
-		       e.category_id, e.bank_category, e.description
+		       e.category_id, e.bank_category, e.description, `+paidByOther+`
 		FROM `+movementSource+` WHERE `+where+`
 		ORDER BY e.booked_on, e.id`, args...)
 	if err != nil {
@@ -450,7 +466,7 @@ func (q *Queries) planMovements(ctx context.Context, op, where string, args []an
 		var m PlanMovement
 		var amount int64
 		if err := rows.Scan(&m.ID, &m.Origin, &m.AccountID, &m.BookedOn, &amount, &m.Kind,
-			&m.CategoryID, &m.BankCategory, &m.Description); err != nil {
+			&m.CategoryID, &m.BankCategory, &m.Description, &m.PaidByOther); err != nil {
 			return nil, wrap(op, err)
 		}
 		m.Amount = money.Cents(amount)
