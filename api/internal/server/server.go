@@ -153,6 +153,7 @@ func NewRouter(d Deps) http.Handler {
 			r.Get("/me", d.Auth.Me)
 			r.Mount("/accounts", d.Accounts.Routes(d.Movements.AccountEntries))
 			r.Mount("/entries", d.Movements.Routes())
+			r.Get("/loans", d.Movements.Loans)
 			r.Mount("/categories", d.Categories.Routes())
 			r.Mount("/investments", d.Investments.Routes())
 			r.Mount("/imports", d.Imports.Routes())

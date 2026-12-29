@@ -27,6 +27,9 @@
  *     dinner paid back): under "¿O fue un ingreso, como algo que vendiste?" it also
  *     lists the income categories, and the one chosen decides which it is;
  *   - "Es una transferencia entre tus cuentas" (it then needs no category);
+ *   - "Es un préstamo" (for money in, "Te devolvieron un préstamo") and who it is with,
+ *     with the people already in Préstamos one tap away. It needs no category either, and
+ *     excludes the transfer mark;
  *   - a note.
  * The footer stays put: "Hacer lo mismo con <EL COMERCIO>", which saves a rule and
  * applies it to the movements already here, and "Guardar". The rule's text is the
@@ -69,6 +72,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -125,6 +129,7 @@ import {
   useCategories,
   useDiscardCapture,
   useEditCapture,
+  useLoans,
   useMoneyInvalidation,
   useRuleReach,
   useRules,
@@ -388,10 +393,14 @@ function CategorizeForm({
   const swipe = useSwipeDown(onDone)
   const groupLabel = useId()
   const correctRef = useRef<HTMLButtonElement>(null)
+  const personRef = useRef<HTMLInputElement>(null)
 
   const wasTransfer = entry.kind === 'transfer'
+  const wasLoan = entry.kind === 'loan'
   const [category, setCategory] = useState(entry.category_id ?? '')
   const [transfer, setTransfer] = useState(wasTransfer)
+  const [loan, setLoan] = useState(wasLoan)
+  const [person, setPerson] = useState(entry.loan_person ?? '')
   const [note, setNote] = useState(entry.note ?? '')
   // null until the owner checks or unchecks it: then it follows the suggestion.
   const [withRule, setWithRule] = useState<boolean | null>(null)
@@ -431,24 +440,38 @@ function CategorizeForm({
     : 0
   const suggestRule =
     !entry.rule_hint_person && reachText === suggested && othersWaiting > 0
-  // A rule needs something to do: a category, or the transfer mark.
-  const canRule = ruleText !== '' && (transfer || category !== '')
+  // A rule needs something to do: a category, or the transfer mark. A loan is one
+  // movement's own, never a rule.
+  const canRule = !loan && ruleText !== '' && (transfer || category !== '')
   const ruleChecked = (withRule ?? suggestRule) && canRule
-  const ruleNote = !canRule
-    ? 'Elige una categoría para crear la regla.'
-    : entry.rule_hint_person && ruleText === suggested
-      ? 'Es una persona: sirve si le pagas siempre lo mismo.'
-      : reach.data && reachText === ruleText
-        ? reachSentence(reach.data.matches, othersWaiting)
-        : 'Crea una regla y la aplica a los que ya tienes.'
+  const ruleNote = loan
+    ? 'Un préstamo se marca uno por uno.'
+    : !canRule
+      ? 'Elige una categoría para crear la regla.'
+      : entry.rule_hint_person && ruleText === suggested
+        ? 'Es una persona: sirve si le pagas siempre lo mismo.'
+        : reach.data && reachText === ruleText
+          ? reachSentence(reach.data.matches, othersWaiting)
+          : 'Crea una regla y la aplica a los que ya tienes.'
 
   const save = async () => {
     if (busy) return
+    const lentTo = loan ? person.trim() : ''
+    if (loan && !lentTo) {
+      setError(
+        entry.amount.cents < 0
+          ? 'Escribe a quién le prestaste.'
+          : 'Escribe quién te devolvió.',
+      )
+      personRef.current?.focus()
+      return
+    }
     const patch: EntryPatch = {}
-    const nextCategory = transfer ? '' : category
+    const nextCategory = transfer || loan ? '' : category
     if ((entry.category_id ?? '') !== nextCategory) patch.category_id = nextCategory || null
     if ((entry.note ?? '') !== note.trim()) patch.note = note.trim()
     if (wasTransfer !== transfer) patch.transfer = transfer
+    if ((entry.loan_person ?? '') !== lentTo) patch.loan_person = lentTo
 
     const changed = Object.keys(patch).length > 0
     if (!changed && !ruleChecked) return onDone()
@@ -484,6 +507,7 @@ function CategorizeForm({
         if ('category_id' in patch) undo.category_id = entry.category_id ?? null
         if ('note' in patch) undo.note = entry.note ?? ''
         if ('transfer' in patch) undo.transfer = wasTransfer
+        if ('loan_person' in patch) undo.loan_person = entry.loan_person ?? ''
         toast('Guardado', {
           action: {
             label: 'Deshacer',
@@ -630,11 +654,11 @@ function CategorizeForm({
           </p>
           <RadioGroup
             aria-labelledby={groupLabel}
-            value={transfer ? '' : category || UNCATEGORIZED_VALUE}
+            value={transfer || loan ? '' : category || UNCATEGORIZED_VALUE}
             onValueChange={(value) =>
               setCategory(value === UNCATEGORIZED_VALUE ? '' : value)
             }
-            disabled={transfer}
+            disabled={transfer || loan}
             className={cn('gap-0', !sheet && 'grid-cols-2 gap-x-2')}
           >
             {choices.map((choice, i) => (
@@ -655,7 +679,7 @@ function CategorizeForm({
                   value={choice.id}
                   icon={choice.icon}
                   sheet={sheet}
-                  disabled={transfer}
+                  disabled={transfer || loan}
                 >
                   {choice.name}
                 </ChoiceRow>
@@ -665,7 +689,7 @@ function CategorizeForm({
               value={UNCATEGORIZED_VALUE}
               icon={UNCATEGORIZED_ICON}
               sheet={sheet}
-              disabled={transfer}
+              disabled={transfer || loan}
             >
               {UNCATEGORIZED_LABEL}
             </ChoiceRow>
@@ -678,7 +702,10 @@ function CategorizeForm({
             <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-full py-1">
               <Checkbox
                 checked={transfer}
-                onCheckedChange={(checked) => setTransfer(checked === true)}
+                onCheckedChange={(checked) => {
+                  setTransfer(checked === true)
+                  if (checked === true) setLoan(false)
+                }}
               />
               <span className="flex flex-col">
                 <span className="text-body font-medium">
@@ -689,6 +716,24 @@ function CategorizeForm({
                 </span>
               </span>
             </label>
+          )}
+
+          {!capture && entry.imported_kind !== 'trade' && (
+            <LoanField
+              moneyIn={entry.amount.cents > 0}
+              checked={loan}
+              onCheckedChange={(checked) => {
+                setLoan(checked)
+                setError(null)
+                if (checked) setTransfer(false)
+              }}
+              person={person}
+              onPersonChange={(value) => {
+                setPerson(value)
+                setError(null)
+              }}
+              inputRef={personRef}
+            />
           )}
 
           <NoteField value={note} onChange={setNote} />
@@ -1028,6 +1073,81 @@ function Facts({ entry, account }: { entry: Entry; account?: Account }) {
         </>
       )}
     </>
+  )
+}
+
+/**
+ * "Es un préstamo", or for money in "Te devolvieron un préstamo", and who it is with:
+ * a name, or one of the people already in Préstamos.
+ */
+function LoanField({
+  moneyIn,
+  checked,
+  onCheckedChange,
+  person,
+  onPersonChange,
+  inputRef,
+}: {
+  moneyIn: boolean
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+  person: string
+  onPersonChange: (person: string) => void
+  inputRef: RefObject<HTMLInputElement | null>
+}) {
+  const id = useId()
+  const loans = useLoans()
+  const people = (loans.data?.loans ?? []).map((l) => l.person).slice(0, 4)
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-full py-1">
+        <Checkbox
+          checked={checked}
+          onCheckedChange={(value) => onCheckedChange(value === true)}
+        />
+        <span className="flex flex-col">
+          <span className="text-body font-medium">
+            {moneyIn ? 'Te devolvieron un préstamo' : 'Es un préstamo'}
+          </span>
+          <span className="text-small font-medium text-muted-foreground">
+            {moneyIn
+              ? 'No cuenta como entrada y baja lo que te deben.'
+              : 'No cuenta como gasto. En Gastos ves cuánto te deben.'}
+          </span>
+        </span>
+      </label>
+      {checked && (
+        <div className="flex flex-col gap-2">
+          <label htmlFor={id} className="text-small font-semibold">
+            {moneyIn ? '¿Quién te devolvió?' : '¿A quién le prestaste?'}
+          </label>
+          <Input
+            ref={inputRef}
+            id={id}
+            value={person}
+            maxLength={60}
+            autoComplete="off"
+            onChange={(event) => onPersonChange(event.target.value)}
+          />
+          {people.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {people.map((name) => (
+                <Button
+                  key={name}
+                  type="button"
+                  variant="secondary"
+                  aria-pressed={name === person}
+                  onClick={() => onPersonChange(name)}
+                >
+                  {name}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   )
 }
 

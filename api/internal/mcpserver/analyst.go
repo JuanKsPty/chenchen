@@ -32,6 +32,7 @@ const (
 	ToolTransferSuggest    = "list_transfer_suggestions"
 	ToolPortfolio          = "get_portfolio"
 	ToolListRules          = "list_rules"
+	ToolListLoans          = "list_loans"
 	ToolProposeCategory    = "propose_recategorize"
 	ToolProposeNote        = "propose_note"
 	ToolProposeRule        = "propose_rule"
@@ -472,6 +473,7 @@ func addAnalystReads(server *mcp.Server, deps Deps, userID uuid.UUID) {
 		return nil, out, nil
 	})
 
+	addLoanRead(server, deps, userID)
 	addPlanRead(server, deps, userID)
 }
 

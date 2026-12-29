@@ -335,6 +335,7 @@ const ENTRY_KINDS: Record<EntryKind, string> = {
   interest: 'Intereses',
   transfer: 'Transferencia entre tus cuentas',
   trade: 'Compraventa de valores',
+  loan: 'Préstamo',
 }
 
 export function entryKindLabel(kind: EntryKind): string {

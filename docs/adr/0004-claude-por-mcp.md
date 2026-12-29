@@ -169,6 +169,7 @@ herramientas que escriben van directas, con una regla: **nunca mueven un saldo**
 | `list_transfer_suggestions`, `get_portfolio` | `prepare_import` |
 | `list_pending_purchases`, `sync_plan`, `import_status` | `propose_rule`, `propose_transfer_decision`, `propose_checkpoint` |
 | `get_month_plan` | `save_plan_item`, `remove_plan_item` |
+| `list_loans` | `set_loan` |
 
 - Una herramienta que el token no permite **no aparece** en `tools/list`, así que no se
   puede llamar.
