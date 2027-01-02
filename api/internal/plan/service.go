@@ -738,7 +738,12 @@ func monthOf(d civil.Date) Month {
 // an account, what those accounts hold and what reached them in m. Nothing of
 // it is written.
 func (s *Service) Month(ctx context.Context, userID uuid.UUID, m Month) (Plan, error) {
-	today := civil.Of(s.now().In(civil.Panama))
+	return s.MonthAt(ctx, userID, m, civil.Of(s.now().In(civil.Panama)))
+}
+
+// MonthAt is Month for a caller that already decided what day it is, so that
+// everything it reads stands on the same one.
+func (s *Service) MonthAt(ctx context.Context, userID uuid.UUID, m Month, today civil.Date) (Plan, error) {
 	if m.IsZero() {
 		m = MonthOf(today)
 	}

@@ -1,6 +1,6 @@
 # ADR 0006 — Un resumen para otra app de la persona, con su propia clave
 
-- **Estado:** aceptada
+- **Estado:** aceptada; el ADR 0009 le agrega el plan, los pagos y las categorías
 - **Fecha:** 2026-12-27
 
 ## Contexto

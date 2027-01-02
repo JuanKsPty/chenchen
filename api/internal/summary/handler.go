@@ -73,20 +73,63 @@ type netWorthView struct {
 	Value number     `json:"value"`
 }
 
-// view is a Summary on the wire. Both lists are always present.
+type planView struct {
+	Month    plan.Month `json:"month"`
+	Free     number     `json:"free"`
+	Spent    number     `json:"spent"`
+	Left     number     `json:"left"`
+	DaysLeft int        `json:"days_left"`
+	// PerDay is null when nothing is left.
+	PerDay *number `json:"per_day"`
+}
+
+type paymentView struct {
+	Name   string     `json:"name"`
+	Due    civil.Date `json:"due"`
+	Amount number     `json:"amount"`
+	Late   bool       `json:"late"`
+}
+
+type categoryView struct {
+	Month plan.Month `json:"month"`
+	// Name is null for what has no category.
+	Name        *string `json:"name"`
+	Spend       number  `json:"spend"`
+	PaidByOther number  `json:"paid_by_other"`
+}
+
+// view is a Summary on the wire. Every list is always present.
 type view struct {
-	Days     []dayView     `json:"days"`
-	Months   []monthView   `json:"months"`
-	NetWorth *netWorthView `json:"net_worth"`
+	Days       []dayView      `json:"days"`
+	Months     []monthView    `json:"months"`
+	Plan       *planView      `json:"plan"`
+	Payments   []paymentView  `json:"payments"`
+	Categories []categoryView `json:"categories"`
+	NetWorth   *netWorthView  `json:"net_worth"`
 }
 
 func newView(s Summary) view {
-	v := view{Days: make([]dayView, 0, len(s.Days)), Months: make([]monthView, 0, len(s.Months))}
+	v := view{Days: make([]dayView, 0, len(s.Days)), Months: make([]monthView, 0, len(s.Months)),
+		Payments: make([]paymentView, 0, len(s.Payments)), Categories: make([]categoryView, 0, len(s.Categories))}
 	for _, d := range s.Days {
 		v.Days = append(v.Days, dayView{Day: d.Day, Spend: number(d.Spend), PaidByOther: number(d.PaidByOther)})
 	}
 	for _, m := range s.Months {
 		v.Months = append(v.Months, monthView{Month: m.Month, Saved: number(m.Saved), Planned: (*number)(m.Planned)})
+	}
+	if f := s.Free; f != nil {
+		v.Plan = &planView{Month: f.Month, Free: number(f.Free), Spent: number(f.Spent), Left: number(f.Left),
+			DaysLeft: f.DaysLeft, PerDay: (*number)(f.PerDay)}
+	}
+	for _, p := range s.Payments {
+		v.Payments = append(v.Payments, paymentView{Name: p.Name, Due: p.Due, Amount: number(p.Amount), Late: p.Late})
+	}
+	for _, c := range s.Categories {
+		cv := categoryView{Month: c.Month, Spend: number(c.Spend), PaidByOther: number(c.PaidByOther)}
+		if c.Name != "" {
+			cv.Name = &c.Name
+		}
+		v.Categories = append(v.Categories, cv)
 	}
 	if s.NetWorth != nil {
 		v.NetWorth = &netWorthView{AsOf: s.NetWorth.Day, Value: number(s.NetWorth.Total())}

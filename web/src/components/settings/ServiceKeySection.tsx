@@ -2,8 +2,8 @@
  * <ServiceKeySection />
  *
  * Ajustes › Conexiones › Otra app: the key another app of the owner's reads their
- * totals with (ADR-0006): spending per day, what they saved per month and their net
- * worth, never a movement.
+ * totals with (ADR-0006, ADR-0009): spending per day and category, what they saved per
+ * month, what is left free, the payments coming and their net worth, never a movement.
  *   no key     what it lets an app see, and [Crear clave]
  *   just made  "Copia esta clave ahora", the Clave with [Copiar], and [Listo]
  *   a key      "Clave ···x7Qa", when it was made and last used, and [Crear otra clave] /
@@ -125,9 +125,9 @@ export function ServiceKeySection() {
     body = (
       <div className="flex flex-col gap-3">
         <p className="text-body text-pretty text-muted-foreground">
-          Con una clave, otra app tuya puede leer cuánto gastas al día, cuánto ahorras al
-          mes y tu patrimonio. No ve tus movimientos ni tus cuentas, y no puede cambiar
-          nada.
+          Con una clave, otra app tuya puede leer cuánto gastas al día y por categoría,
+          cuánto ahorras, cuánto te queda libre, qué pagos te faltan y tu patrimonio. No ve
+          tus movimientos ni tus cuentas, y no puede cambiar nada.
         </p>
         {create.isError && (
           <p role="alert" className="text-small font-medium text-destructive">
