@@ -280,9 +280,10 @@ dice que no está disponible y por qué. Todo lo demás sigue funcionando.
 
 `GET /api/service/summary?from=AAAA-MM-DD&to=AAAA-MM-DD` le da a otra app tuya tu gasto por
 día y por categoría, tu ahorro por mes al lado del plan, lo que te queda libre, los pagos que
-faltan y tu patrimonio. Solo totales: nunca movimientos, comercios ni cuentas. Los únicos
-nombres que salen son los que tú le pusiste a una categoría o a un pago del plan. Un día que
-ningún estado cubre todavía no se manda, porque no es un cero.
+faltan y tu patrimonio. Solo totales: nunca movimientos ni cuentas. Los únicos nombres que
+salen son los de tus categorías y los de los pagos de tu plan. Un pago que agregaste desde una
+sugerencia se llama como lo imprimió el banco hasta que le cambies el nombre. Un día que ningún
+estado cubre todavía no se manda, porque no es un cero.
 
 Lleva `Authorization: Bearer <clave>`, con la clave que creas en Ajustes › Conexiones › Otra
 app. La ves una sola vez, sirve solo para esto y la desactivas ahí mismo. La ruta responde

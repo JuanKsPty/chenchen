@@ -2,8 +2,9 @@
 // and only totals: spending per day and per category, what they set aside per
 // month beside what they planned to, what the month's plan leaves free, the
 // payments still to go out and their net worth (ADR-0006, ADR-0009). The only
-// names that leave through it are the owner's own, of a category or a planned
-// payment: no movement, shop or account ever does.
+// names that leave through it are those of a category and of a payment of the
+// plan, as Plan shows them: one added from a suggestion keeps the text its
+// bank prints until the owner renames it. No movement or account ever leaves.
 //
 // It computes nothing of its own. Spending is what Gastos adds up, noted
 // purchases included, what is free and what is to be paid are the plan's, and
@@ -78,6 +79,7 @@ type Free struct {
 
 // Payment is a planned payment still to go out.
 type Payment struct {
+	// Name is the one it has in the plan.
 	Name   string
 	Due    civil.Date
 	Amount money.Cents

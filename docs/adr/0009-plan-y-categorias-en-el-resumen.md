@@ -43,9 +43,14 @@ categoría sin nombre no dicen nada, así que esa regla hay que precisarla.
 
 ### Qué nombres salen
 
-**Solo los que escribió la persona para ordenarse:** el de una categoría y el de un pago del
-plan. Siguen sin salir movimientos, descripciones del banco, comercios, cuentas, tarjetas y
-nombres de quien le debe.
+**Solo los que la persona ve en su plan y en sus categorías:** el de una categoría y el de un
+pago del plan. Un pago que agregó desde una sugerencia se llama como lo imprimió el banco
+hasta que ella le cambie el nombre, así que puede salir el de un comercio o el de alguien a
+quien le hace una transferencia fija. No se tapa porque el ítem no guarda de dónde vino su
+nombre, y compararlo con el texto del banco también taparía «Internet» escrito a mano.
+
+Siguen sin salir movimientos, cuentas, tarjetas, nombres de quien le debe y las descripciones
+de todo lo que no está en el plan.
 
 ## Consecuencias
 
@@ -53,5 +58,5 @@ nombres de quien le debe.
   No cambia cómo se guarda ni por dónde responde, que ya son los del ADR 0006. Ajustes ›
   Conexiones › Otra app lo dice antes de crear una.
 - Una clave ya creada también ve lo nuevo. Si la persona no lo quiere, la desactiva.
-- Si la persona le pone a un pago el nombre de alguien, ese nombre viaja.
+- El nombre de un pago viaja tal como está en Plan. Para que salga otro, se cambia ahí.
 - Quien lee el resumen como antes no nota nada: los campos nuevos se agregan.
