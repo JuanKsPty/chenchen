@@ -39,7 +39,7 @@ import (
 	"github.com/JuanKsPty/chenchen/api/internal/transfers"
 )
 
-const empty = `{"days":[],"months":[],"net_worth":null}`
+const empty = `{"days":[],"months":[],"plan":null,"payments":[],"categories":[],"net_worth":null}`
 
 func TestADayNoStatementCoversIsLeftOutAndAQuietOneIsZero(t *testing.T) {
 	r := newRig(t, 100)
@@ -185,6 +185,108 @@ func TestAPlanWithNoSavingPlansToSaveZero(t *testing.T) {
 	}
 }
 
+// What is free is the plan's own figure, whatever the range asked for.
+func TestWhatIsFreeIsThePlansAndNeedsAnIncome(t *testing.T) {
+	r := newRig(t, 100)
+	key := r.createKey(t, r.user)
+	bank := r.account(t, r.user, "checking")
+	r.planned(t, plan.KindFixed, nov(1), civil.Date{}, 30000)
+	if got := string(r.get(t, key, "2026-11-01", "2026-11-22").Plan); got != "null" {
+		t.Errorf("plan with no income = %s, want null", got)
+	}
+	r.planned(t, plan.KindIncome, nov(1), civil.Date{}, 100000)
+	r.planned(t, plan.KindSaving, nov(1), civil.Date{}, 20000)
+	r.line(t, bank, nov(10), -5000, store.KindExpense)
+	// 1000 − 300 − 200 is free; 9 days are left, today included.
+	want := `{"month":"2026-11","free":500.00,"spent":50.00,"left":450.00,"days_left":9,"per_day":50.00}`
+	if got := string(r.get(t, key, "2026-01-01", "2026-01-31").Plan); got != want {
+		t.Errorf("plan = %s, want %s", got, want)
+	}
+	p, err := plan.NewService(r.db).MonthAt(context.Background(), r.user, plan.MonthOf(nov(22)), nov(22))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Summary.Left != 45000 {
+		t.Errorf("the plan says %s is left", p.Summary.Left)
+	}
+	r.line(t, bank, nov(11), -60000, store.KindExpense)
+	want = `{"month":"2026-11","free":500.00,"spent":650.00,"left":-150.00,"days_left":9,"per_day":null}`
+	if got := string(r.get(t, key, "2026-11-01", "2026-11-22").Plan); got != want {
+		t.Errorf("plan once overspent = %s, want %s", got, want)
+	}
+}
+
+func TestThePaymentsComingAreTheOnesNobodyPaidYet(t *testing.T) {
+	r := newRig(t, 100)
+	key := r.createKey(t, r.user)
+	bank := r.account(t, r.user, "checking")
+	december := date(2026, time.December, 1)
+	r.plannedOn(t, plan.KindFixed, "Alquiler", "ALQUILER", nov(1), civil.Date{}, 50000, 1)
+	r.plannedOn(t, plan.KindFixed, "Internet", "INTERNET", nov(1), nov(1), 3500, 20)
+	r.plannedOn(t, plan.KindFixed, "Seguro", "SEGURO", nov(1), nov(1), 8000, 25)
+	// Beyond the 30 days, and a payment that is not one.
+	r.plannedOn(t, plan.KindFixed, "Colegiatura", "COLEGIO", december, civil.Date{}, 9000, 28)
+	r.plannedOn(t, plan.KindIncome, "Sueldo", "PLANILLA", nov(1), civil.Date{}, 90000, 30)
+	// November's rent went out.
+	if ok, err := r.db.Q().InsertEntryIfNew(context.Background(), store.Entry{ID: uuid.New(), UserID: r.user, AccountID: bank.ID,
+		BookedOn: nov(2), Amount: -50000, Kind: store.KindExpense, Description: "ALQUILER SECRETA", DedupKey: uuid.NewString()}); err != nil || !ok {
+		t.Fatalf("InsertEntryIfNew = %v, %v", ok, err)
+	}
+	want := `[{"name":"Internet","due":"2026-11-20","amount":35.00,"late":true},{"name":"Seguro","due":"2026-11-25","amount":80.00,"late":false},` +
+		`{"name":"Alquiler","due":"2026-12-01","amount":500.00,"late":false}]`
+	if got := string(r.get(t, key, "2026-11-01", "2026-11-22").Payments); got != want {
+		t.Errorf("payments = %s\nwant %s", got, want)
+	}
+}
+
+// The categories add up to Gastos, by the top of each branch, for the last two
+// months some statement speaks of.
+func TestTheCategoriesAreThoseOfTheLastMonthsKnown(t *testing.T) {
+	r := newRig(t, 100)
+	ctx := context.Background()
+	key := r.createKey(t, r.user)
+	bank := r.account(t, r.user, "checking")
+	fathers, err := r.db.Q().CreateHandCard(ctx, r.user, uuid.New(), "Tarjeta de papá", "4321")
+	if err != nil {
+		t.Fatal(err)
+	}
+	category := func(name string, parent *uuid.UUID) uuid.UUID {
+		t.Helper()
+		c, err := r.db.Q().CreateCategory(ctx, store.Category{ID: uuid.New(), UserID: r.user, ParentID: parent, Name: name, Kind: "expense"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.ID
+	}
+	food := category("Alimentos", nil)
+	market := category("Mercado", &food)
+	spend := func(a store.Account, on civil.Date, amount money.Cents, category *uuid.UUID) {
+		t.Helper()
+		if ok, err := r.db.Q().InsertEntryIfNew(ctx, store.Entry{ID: uuid.New(), UserID: r.user, AccountID: a.ID, BookedOn: on,
+			Amount: amount, Kind: store.KindExpense, CategoryID: category, Description: "TIENDA SECRETA", DedupKey: uuid.NewString()}); err != nil || !ok {
+			t.Fatalf("InsertEntryIfNew = %v, %v", ok, err)
+		}
+	}
+	day := func(m time.Month, d int) civil.Date { return date(2026, m, d) }
+	for _, m := range []time.Month{time.August, time.September, time.October} {
+		r.statement(t, bank, "bac_account", day(m, 1), day(m, 28))
+	}
+	spend(bank, day(time.August, 3), -9900, &food)
+	spend(bank, day(time.September, 3), -1000, &food)
+	spend(bank, day(time.October, 3), -2000, &food)
+	spend(bank, day(time.October, 4), -3000, &market)
+	spend(bank, day(time.October, 5), -700, nil)
+	r.capture(t, fathers, day(time.October, 6), -400)
+	// Nothing says what November was, noted purchases or not.
+	r.capture(t, bank, nov(3), -800)
+
+	want := `[{"month":"2026-10","name":"Alimentos","spend":50.00,"paid_by_other":0.00},{"month":"2026-10","name":null,"spend":11.00,"paid_by_other":4.00},` +
+		`{"month":"2026-09","name":"Alimentos","spend":10.00,"paid_by_other":0.00}]`
+	if got := string(r.get(t, key, "2026-11-01", "2026-11-22").Categories); got != want {
+		t.Errorf("categories = %s\nwant %s", got, want)
+	}
+}
+
 func TestTheNetWorthIsCuentassOnTheLastDayAnythingWasSaid(t *testing.T) {
 	r := newRig(t, 100)
 	ctx := context.Background()
@@ -242,7 +344,8 @@ func TestAKeyReadsOnlyItsOwnersTotals(t *testing.T) {
 	}
 	rec := r.serve(t, "Bearer "+mine, http.MethodGet, target)
 	if got := strings.TrimSpace(rec.Body.String()); got != `{"days":[{"day":"2026-11-01","spend":0.00,"paid_by_other":0.00},{"day":"2026-11-02","spend":12.34,"paid_by_other":0.00}],`+
-		`"months":[{"month":"2026-11","saved":0.00,"planned":null}],"net_worth":{"as_of":"2026-11-02","value":987.66}}` {
+		`"months":[{"month":"2026-11","saved":0.00,"planned":null}],"plan":null,"payments":[],`+
+		`"categories":[{"month":"2026-11","name":null,"spend":12.34,"paid_by_other":0.00}],"net_worth":{"as_of":"2026-11-02","value":987.66}}` {
 		t.Errorf("the owner's key = %s", got)
 	}
 	// Making and revoking theirs leaves mine alone.
@@ -440,9 +543,12 @@ type day struct {
 // reply is the summary as its reader gets it, with what is compared as text
 // left as it was sent.
 type reply struct {
-	Days     []day           `json:"days"`
-	Months   json.RawMessage `json:"months"`
-	NetWorth json.RawMessage `json:"net_worth"`
+	Days       []day           `json:"days"`
+	Months     json.RawMessage `json:"months"`
+	Plan       json.RawMessage `json:"plan"`
+	Payments   json.RawMessage `json:"payments"`
+	Categories json.RawMessage `json:"categories"`
+	NetWorth   json.RawMessage `json:"net_worth"`
 }
 
 type rig struct {
@@ -581,13 +687,19 @@ func (r *rig) stated(t *testing.T, a store.Account, asOf civil.Date, balance mon
 // the database: the service refuses months that are past.
 func (r *rig) planned(t *testing.T, kind string, from, to civil.Date, amount money.Cents) {
 	t.Helper()
+	r.plannedOn(t, kind, "Algo", "", from, to, amount, 5)
+}
+
+// plannedOn is planned with a name, the text its movements carry and a day.
+func (r *rig) plannedOn(t *testing.T, kind, name, match string, from, to civil.Date, amount money.Cents, on int) {
+	t.Helper()
 	ctx := context.Background()
-	it, err := r.db.Q().InsertPlanItem(ctx, store.PlanItem{ID: uuid.New(), UserID: r.user, Kind: kind, Name: "Algo"})
+	it, err := r.db.Q().InsertPlanItem(ctx, store.PlanItem{ID: uuid.New(), UserID: r.user, Kind: kind, Name: name, MatchText: match})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := r.db.Q().InsertPlanVersion(ctx, store.PlanVersion{ID: uuid.New(), UserID: r.user, ItemID: it.ID, Kind: kind,
-		From: from, To: to, Amount: amount, Day: 5}); err != nil {
+		From: from, To: to, Amount: amount, Day: on}); err != nil {
 		t.Fatal(err)
 	}
 }
